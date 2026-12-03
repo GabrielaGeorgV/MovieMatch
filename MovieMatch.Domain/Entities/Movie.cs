@@ -7,6 +7,7 @@ public class Movie
     public string Title { get; set; } = string.Empty;
 
     public string? ImdbId { get; set; }
+    public int? TmdbId { get; set; }
 
     public int ReleaseYear { get; set; }
 

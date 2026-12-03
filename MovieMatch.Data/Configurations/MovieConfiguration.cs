@@ -31,6 +31,10 @@ public class MovieConfiguration : IEntityTypeConfiguration<Movie>
             .IsUnique()
             .HasFilter("[ImdbId] IS NOT NULL");
 
+        builder.HasIndex(m => m.TmdbId)
+            .IsUnique()
+            .HasFilter("[TmdbId] IS NOT NULL");
+
         builder.HasIndex(m => m.ReleaseYear);
         builder.HasIndex(m => m.DurationMinutes);
     }
