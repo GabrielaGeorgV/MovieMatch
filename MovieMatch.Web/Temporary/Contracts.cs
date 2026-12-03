@@ -144,6 +144,9 @@ public sealed class Result<T>
     public static Result<T> Conflict(string message) =>
         new() { Code = ResultCode.Conflict, Message = message };
 
+    public static Result<T> ExternalUnavailable(string message) =>
+        new() { Code = ResultCode.ExternalUnavailable, Message = message };
+
     public static Result<T> Unauthenticated() =>
         new() { Code = ResultCode.Unauthenticated, Message = "Трябва да влезете в профила си." };
 
@@ -288,6 +291,59 @@ public sealed record RecommendationPageViewModel(
 public interface IRecommendationService
 {
     Task<Result<RecommendationPageViewModel>> GetAsync(RecommendationQuery query, CancellationToken ct = default);
+}
+
+// =====================================================================
+// Импорт от TMDB (FR-41–FR-43). В архитектурата е IMDb/AWS — това е НАШЕТО ПРЕДЛОЖЕНИЕ за TMDB.
+// Разликата: филмът се разпознава по TmdbId (винаги го има), а ImdbId е по желание.
+// =====================================================================
+
+/// <summary>Един резултат от търсенето в TMDB.</summary>
+public sealed record ImportSearchItemViewModel(
+    int TmdbId,
+    string Title,
+    int? ReleaseYear,
+    string? PosterUrl,
+    int? ExistingMovieId);   // не е null, ако филмът вече е в нашия каталог
+
+/// <summary>Предварителен преглед. Нищо не е записано. null = TMDB няма тази информация.</summary>
+public sealed record ImportPreviewViewModel(
+    int TmdbId,
+    string? ImdbId,
+    string? Title,
+    int? ReleaseYear,
+    int? Duration,
+    string? Description,
+    string? PosterUrl,
+    IReadOnlyList<string> GenreNames,      // имената от TMDB; може да има нови за нас
+    IReadOnlyList<int> SuggestedLanguageIds,
+    int? ExistingMovieId);
+
+/// <summary>Данните след допълване от администратора.</summary>
+public sealed record ImportMovieDto(
+    int TmdbId,
+    string? ImdbId,
+    string Title,
+    int ReleaseYear,
+    int Duration,
+    IReadOnlyList<string> GenreNames,      // непознатите жанрове се създават ЕДВА при потвърждение
+    IReadOnlyList<int> LanguageIds,
+    string? Description,
+    string? PosterUrl);
+
+/// <summary>Created = true за нов филм, false ако вече го има (FR-42).</summary>
+public sealed record ImportResultViewModel(int MovieId, bool Created);
+
+public interface IImportService
+{
+    /// <summary>Търсене по заглавие, IMDb ID (tt…) или TMDB номер.</summary>
+    Task<Result<IReadOnlyList<ImportSearchItemViewModel>>> SearchAsync(string term, CancellationToken ct = default);
+
+    /// <summary>Пълните данни за един филм от TMDB. Не записва нищо.</summary>
+    Task<Result<ImportPreviewViewModel>> PreviewAsync(int tmdbId, CancellationToken ct = default);
+
+    /// <summary>Записва филма и новите жанрове заедно. При грешка не остава нищо записано.</summary>
+    Task<Result<ImportResultViewModel>> ConfirmAsync(ImportMovieDto dto, CancellationToken ct = default);
 }
 
 /// <summary>

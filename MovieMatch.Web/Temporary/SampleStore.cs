@@ -43,7 +43,8 @@ internal sealed class SampleStore
             .Select(m => m with
             {
                 Description = SampleData.Descriptions.GetValueOrDefault(m.Id),
-                ImdbId = SampleData.ImdbIds.GetValueOrDefault(m.Id)
+                ImdbId = SampleData.ImdbIds.GetValueOrDefault(m.Id),
+                TmdbId = SampleData.TmdbIds.TryGetValue(m.Id, out var tmdbId) ? tmdbId : null
             })
             .ToList();
         Genres = SampleData.Genres.ToList();

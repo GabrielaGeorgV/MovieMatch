@@ -1,0 +1,480 @@
+@page "/admin/import"
+@* TODO (M2-09): когато Член 5 добави ролите, смени на [Authorize(Roles = "Admin")]. *@
+@attribute [Authorize]
+@using Microsoft.AspNetCore.Authorization
+@using MovieMatch.Web.Components.Shared
+@using MovieMatch.Web.Temporary
+@inject IImportService ImportService
+@inject ILookupService LookupService
+
+<PageTitle>Импорт – Администрация – MovieMatch</PageTitle>
+
+<h1>Администрация</h1>
+<AdminNav />
+
+@* ===== Стъпки: 1 Търсене → 2 Избор → 3 Преглед → 4 Готово ===== *@
+<ol class="steps" aria-label="Стъпки на импорта">
+    @foreach (var (number, label, step) in Steps)
+    {
+        <li class="@StepClass(step)" aria-current="@(currentStep == step ? "step" : null)">
+            <span class="num">@number</span> @label
+        </li>
+    }
+</ol>
+
+@* ===== 1. Търсене ===== *@
+<section class="card search-card" aria-labelledby="search-title">
+    <h2 id="search-title">Търсене в TMDB</h2>
+    <form class="search" role="search" @onsubmit="SearchAsync">
+        <label for="term" class="visually-hidden">Заглавие, IMDb ID или TMDB номер</label>
+        <input id="term" class="form-control" maxlength="200"
+               placeholder="Заглавие, IMDb ID (tt0137523) или TMDB номер"
+               @bind="term" @bind:event="oninput"
+               aria-invalid="@(termError is null ? null : "true")" aria-describedby="term-error" />
+        <button type="submit" class="btn btn-primary" disabled="@(busy || string.IsNullOrWhiteSpace(term))">
+            @(busy && currentStep == ImportStep.Search ? "Търсене…" : "Търси")
+        </button>
+    </form>
+    <FieldError Text="@termError" Id="term-error" />
+    <p class="hint muted">Нищо не се записва, докато не потвърдите в последната стъпка.</p>
+</section>
+
+@* Грешка от TMDB (недостъпен и т.н.) — с бутон за нов опит (FR-43). *@
+@if (externalError is not null)
+{
+    <div class="external-error" role="alert">
+        <span aria-hidden="true">📡</span>
+        <span class="text">@externalError</span>
+        <button type="button" class="btn btn-outline btn-sm" disabled="@busy" @onclick="RetryAsync">Опитай отново</button>
+    </div>
+}
+
+@* ===== 2. Избор ===== *@
+@if (results is not null && currentStep == ImportStep.Choose)
+{
+    <section class="results" aria-labelledby="results-title">
+        <h2 id="results-title">Резултати <span class="badge-pill">@results.Count</span></h2>
+
+        @if (results.Count == 0)
+        {
+            <p class="muted">TMDB не намери филм за „@lastTerm“. Опитайте с друго заглавие или с IMDb ID.</p>
+        }
+        else
+        {
+            <ul class="result-list">
+                @foreach (var item in results)
+                {
+                    <li class="result card @(selectedTmdbId == item.TmdbId ? "selected" : "")">
+                        <span class="thumb" aria-hidden="true">@FirstLetter(item.Title)</span>
+                        <div class="result-main">
+                            <strong>@item.Title</strong>
+                            <span class="muted">
+                                @(item.ReleaseYear?.ToString() ?? "година неизвестна") · TMDB №@item.TmdbId
+                            </span>
+                        </div>
+                        @if (item.ExistingMovieId is int existingId)
+                        {
+                            <span class="badge-pill gold">Вече е в каталога</span>
+                            <a class="link-btn" href="@($"movies/{existingId}")">Отвори</a>
+                        }
+                        else
+                        {
+                            <button type="button" class="btn btn-outline btn-sm" disabled="@busy"
+                                    @onclick="() => PreviewAsync(item.TmdbId)">
+                                @(busy && selectedTmdbId == item.TmdbId ? "Зареждане…" : "Преглед →")
+                            </button>
+                        }
+                    </li>
+                }
+            </ul>
+        }
+    </section>
+}
+
+@* ===== 3. Преглед и допълване ===== *@
+@if (preview is not null && currentStep == ImportStep.Preview)
+{
+    <form class="card preview" @onsubmit="ConfirmAsync" novalidate aria-labelledby="preview-title">
+        <div class="preview-head">
+            <h2 id="preview-title">Преглед: @(preview.Title ?? "без заглавие")</h2>
+            <span class="muted">TMDB №@preview.TmdbId</span>
+        </div>
+        <p class="muted">
+            Проверете и допълнете данните. Полетата, отбелязани с <span class="missing-tag">липсва</span>, TMDB не ги е дал.
+        </p>
+
+        <ResultMessage Text="@message" IsError="@messageIsError" />
+
+        <div class="grid">
+            <div class="field wide">
+                <label class="form-label" for="i-title">Заглавие * @MissingTag(preview.Title is null)</label>
+                <input id="i-title" class="form-control" maxlength="200" @bind="form.Title"
+                       aria-invalid="@Invalid("Title")" aria-describedby="i-title-error" />
+                <FieldError Text="@ErrorFor("Title")" Id="i-title-error" />
+            </div>
+
+            <div class="field">
+                <label class="form-label" for="i-year">Година * @MissingTag(preview.ReleaseYear is null)</label>
+                <input id="i-year" type="number" class="form-control" inputmode="numeric" @bind="form.ReleaseYear"
+                       aria-invalid="@Invalid("ReleaseYear")" aria-describedby="i-year-error" />
+                <FieldError Text="@ErrorFor("ReleaseYear")" Id="i-year-error" />
+            </div>
+
+            <div class="field">
+                <label class="form-label" for="i-duration">Продължителност (мин) * @MissingTag(preview.Duration is null)</label>
+                <input id="i-duration" type="number" class="form-control" inputmode="numeric" @bind="form.Duration"
+                       aria-invalid="@Invalid("Duration")" aria-describedby="i-duration-error" />
+                <FieldError Text="@ErrorFor("Duration")" Id="i-duration-error" />
+            </div>
+
+            <fieldset class="field wide" aria-describedby="i-genres-error">
+                <legend class="form-label">Жанрове * <span class="hint">(от TMDB са отметнати; „нов“ ще се създаде при потвърждение)</span></legend>
+                <div class="chip-options">
+                    @foreach (var name in genreOptions)
+                    {
+                        <label class="check-chip @(form.GenreNames.Contains(name) ? "on" : "")">
+                            <input type="checkbox" checked="@form.GenreNames.Contains(name)"
+                                   @onchange="e => ToggleGenre(name, e)" />
+                            <span>@name</span>
+                            @if (!IsLocalGenre(name))
+                            {
+                                <em class="new-tag">нов</em>
+                            }
+                        </label>
+                    }
+                </div>
+                <FieldError Text="@ErrorFor("GenreNames")" Id="i-genres-error" />
+            </fieldset>
+
+            <fieldset class="field wide" aria-describedby="i-languages-error">
+                <legend class="form-label">
+                    Езици * @MissingTag(preview.SuggestedLanguageIds.Count == 0)
+                    <span class="hint">(от нашия списък)</span>
+                </legend>
+                <div class="chip-options">
+                    @foreach (var language in languages)
+                    {
+                        <label class="check-chip @(form.LanguageIds.Contains(language.Id) ? "on" : "")">
+                            <input type="checkbox" checked="@form.LanguageIds.Contains(language.Id)"
+                                   @onchange="e => ToggleLanguage(language.Id, e)" />
+                            <span>@language.Name</span>
+                        </label>
+                    }
+                </div>
+                <FieldError Text="@ErrorFor("LanguageIds")" Id="i-languages-error" />
+            </fieldset>
+
+            <div class="field wide">
+                <label class="form-label" for="i-description">Описание <span class="hint">(по желание)</span> @MissingTag(preview.Description is null)</label>
+                <textarea id="i-description" class="form-control" rows="3" @bind="form.Description"></textarea>
+            </div>
+
+            <div class="field">
+                <label class="form-label" for="i-imdb">IMDb ID <span class="hint">(по желание)</span></label>
+                <input id="i-imdb" class="form-control" placeholder="tt1234567" @bind="form.ImdbId"
+                       aria-invalid="@Invalid("ImdbId")" aria-describedby="i-imdb-error" />
+                <FieldError Text="@ErrorFor("ImdbId")" Id="i-imdb-error" />
+            </div>
+
+            <div class="field">
+                <label class="form-label" for="i-poster">Адрес на постер <span class="hint">(по желание)</span></label>
+                <input id="i-poster" type="url" class="form-control" placeholder="https://…" @bind="form.PosterUrl"
+                       aria-invalid="@Invalid("PosterUrl")" aria-describedby="i-poster-error" />
+                <FieldError Text="@ErrorFor("PosterUrl")" Id="i-poster-error" />
+            </div>
+        </div>
+
+        <div class="form-actions">
+            <button type="button" class="btn btn-outline" disabled="@busy" @onclick="BackToResults">← Назад към резултатите</button>
+            <button type="submit" class="btn btn-primary" disabled="@busy">
+                @(busy ? "Записване…" : "Потвърди импорта")
+            </button>
+        </div>
+    </form>
+}
+
+@* ===== 4. Готово ===== *@
+@if (currentStep == ImportStep.Done && importResult is not null)
+{
+    <section class="card done" role="status">
+        @if (importResult.Created)
+        {
+            <p class="done-icon" aria-hidden="true">✅</p>
+            <h2>„@importedTitle“ е добавен в каталога</h2>
+            <p class="muted">Новите жанрове (ако имаше) са създадени заедно с филма.</p>
+        }
+        else
+        {
+            <p class="done-icon" aria-hidden="true">ℹ️</p>
+            <h2>Филмът вече е в каталога</h2>
+            <p class="muted">Повторен импорт не създава дубликат.</p>
+        }
+        <div class="done-actions">
+            <a class="btn btn-primary" href="@($"movies/{importResult.MovieId}")">Отвори филма</a>
+            <a class="btn btn-outline" href="@($"admin/movies/{importResult.MovieId}/edit")">Редактирай</a>
+            <button type="button" class="btn btn-outline" @onclick="StartOver">Импортирай друг</button>
+        </div>
+    </section>
+}
+
+@code {
+    private enum ImportStep { Search, Choose, Preview, Done }
+
+    private static readonly (int Number, string Label, ImportStep Step)[] Steps =
+    [
+        (1, "Търсене", ImportStep.Search),
+        (2, "Избор", ImportStep.Choose),
+        (3, "Преглед", ImportStep.Preview),
+        (4, "Готово", ImportStep.Done)
+    ];
+
+    private sealed class ImportForm
+    {
+        public string Title { get; set; } = "";
+        public int? ReleaseYear { get; set; }
+        public int? Duration { get; set; }
+        public string? Description { get; set; }
+        public string? PosterUrl { get; set; }
+        public string? ImdbId { get; set; }
+        public HashSet<string> GenreNames { get; } = new(StringComparer.CurrentCultureIgnoreCase);
+        public HashSet<int> LanguageIds { get; } = new();
+    }
+
+    private ImportStep currentStep = ImportStep.Search;
+    private bool busy;
+
+    // Търсене
+    private string term = "";
+    private string lastTerm = "";
+    private string? termError;
+    private string? externalError;
+    private Func<Task>? lastAction; // за „Опитай отново“
+    private IReadOnlyList<ImportSearchItemViewModel>? results;
+
+    // Преглед
+    private int? selectedTmdbId;
+    private ImportPreviewViewModel? preview;
+    private ImportForm form = new();
+    private IReadOnlyList<LookupItem> localGenres = [];
+    private IReadOnlyList<LookupItem> languages = [];
+    private List<string> genreOptions = new();
+    private IReadOnlyDictionary<string, string> errors = new Dictionary<string, string>();
+    private string? message;
+    private bool messageIsError;
+
+    // Резултат
+    private ImportResultViewModel? importResult;
+    private string importedTitle = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        localGenres = await LookupService.GetGenresAsync();
+        languages = await LookupService.GetLanguagesAsync();
+    }
+
+    // ===== 1. Търсене =====
+
+    private async Task SearchAsync()
+    {
+        lastAction = SearchAsync;
+        await RunExternalAsync(async () =>
+        {
+            termError = null;
+            preview = null;
+            selectedTmdbId = null;
+
+            var found = await ImportService.SearchAsync(term);
+            lastTerm = term.Trim();
+
+            if (found.IsSuccess)
+            {
+                results = found.Value;
+                currentStep = ImportStep.Choose;
+            }
+            else if (found.Code == ResultCode.ExternalUnavailable || found.Code == ResultCode.InvalidExternalResponse)
+            {
+                externalError = found.Message;
+            }
+            else
+            {
+                termError = found.FieldErrors.GetValueOrDefault("Term") ?? found.Message;
+            }
+        });
+    }
+
+    // ===== 2. → 3. Преглед =====
+
+    private async Task PreviewAsync(int tmdbId)
+    {
+        lastAction = () => PreviewAsync(tmdbId);
+        selectedTmdbId = tmdbId;
+
+        await RunExternalAsync(async () =>
+        {
+            var loaded = await ImportService.PreviewAsync(tmdbId);
+            if (loaded.IsSuccess && loaded.Value is not null)
+            {
+                FillForm(loaded.Value);
+                currentStep = ImportStep.Preview;
+            }
+            else if (loaded.Code == ResultCode.ExternalUnavailable || loaded.Code == ResultCode.InvalidExternalResponse)
+            {
+                externalError = loaded.Message;
+            }
+            else
+            {
+                externalError = loaded.Message ?? "Прегледът не можа да се зареди.";
+            }
+        });
+    }
+
+    private void FillForm(ImportPreviewViewModel data)
+    {
+        preview = data;
+        errors = new Dictionary<string, string>();
+        message = null;
+
+        form = new ImportForm
+        {
+            Title = data.Title ?? "",
+            ReleaseYear = data.ReleaseYear,
+            Duration = data.Duration,
+            Description = data.Description,
+            PosterUrl = data.PosterUrl,
+            ImdbId = data.ImdbId
+        };
+        foreach (var name in data.GenreNames) form.GenreNames.Add(name);
+        foreach (var id in data.SuggestedLanguageIds) form.LanguageIds.Add(id);
+
+        // Жанровете от TMDB първи, после нашите останали.
+        genreOptions = data.GenreNames
+            .Concat(localGenres.Select(g => g.Name))
+            .Distinct(StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+    }
+
+    private void ToggleGenre(string name, ChangeEventArgs e)
+    {
+        if (e.Value is true) form.GenreNames.Add(name);
+        else form.GenreNames.Remove(name);
+    }
+
+    private void ToggleLanguage(int id, ChangeEventArgs e)
+    {
+        if (e.Value is true) form.LanguageIds.Add(id);
+        else form.LanguageIds.Remove(id);
+    }
+
+    private void BackToResults()
+    {
+        preview = null;
+        selectedTmdbId = null;
+        currentStep = ImportStep.Choose;
+    }
+
+    // ===== 3. → 4. Потвърждение =====
+
+    private async Task ConfirmAsync()
+    {
+        if (busy || preview is null) return;
+        busy = true;
+        message = null;
+        errors = new Dictionary<string, string>();
+
+        try
+        {
+            var dto = new ImportMovieDto(
+                preview.TmdbId,
+                form.ImdbId,
+                form.Title,
+                form.ReleaseYear ?? 0, // празно → услугата връща грешка за полето
+                form.Duration ?? 0,
+                form.GenreNames.ToList(),
+                form.LanguageIds.ToList(),
+                form.Description,
+                form.PosterUrl);
+
+            var confirmed = await ImportService.ConfirmAsync(dto);
+            if (confirmed.IsSuccess && confirmed.Value is not null)
+            {
+                importResult = confirmed.Value;
+                importedTitle = form.Title.Trim();
+                currentStep = ImportStep.Done;
+                localGenres = await LookupService.GetGenresAsync(); // може да има нови жанрове
+            }
+            else
+            {
+                errors = confirmed.FieldErrors;
+                message = confirmed.FieldErrors.Count > 0
+                    ? "Проверете отбелязаните полета. Нищо не е записано."
+                    : (confirmed.Message ?? "Филмът не можа да се запише.") + " Нищо не е записано.";
+                messageIsError = true;
+            }
+        }
+        catch (Exception)
+        {
+            message = "Нещо се обърка. Нищо не е записано. Опитайте отново.";
+            messageIsError = true;
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private void StartOver()
+    {
+        currentStep = ImportStep.Search;
+        term = lastTerm = "";
+        results = null;
+        preview = null;
+        importResult = null;
+        selectedTmdbId = null;
+        externalError = termError = message = null;
+    }
+
+    // ===== Общо =====
+
+    /// <summary>Пуска заявка към TMDB и пази от двойно натискане.</summary>
+    private async Task RunExternalAsync(Func<Task> action)
+    {
+        if (busy) return;
+        busy = true;
+        externalError = null;
+        try
+        {
+            await action();
+        }
+        catch (Exception)
+        {
+            externalError = "Връзката с TMDB се провали. Опитайте отново.";
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private Task RetryAsync() => lastAction?.Invoke() ?? Task.CompletedTask;
+
+    private string StepClass(ImportStep step) =>
+        step == currentStep ? "current" : step < currentStep ? "done" : "";
+
+    private bool IsLocalGenre(string name) =>
+        localGenres.Any(g => string.Equals(g.Name, name, StringComparison.CurrentCultureIgnoreCase));
+
+    private RenderFragment MissingTag(bool missing) => __builder =>
+    {
+        if (missing)
+        {
+            <span class="missing-tag">липсва</span>
+        }
+    };
+
+    private string? ErrorFor(string field) => errors.GetValueOrDefault(field);
+
+    private string? Invalid(string field) => errors.ContainsKey(field) ? "true" : null;
+
+    private static string FirstLetter(string title) =>
+        string.IsNullOrWhiteSpace(title) ? "?" : char.ToUpper(title.Trim()[0]).ToString();
+}

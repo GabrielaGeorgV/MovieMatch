@@ -14,7 +14,8 @@ internal sealed record SampleMovie(
     double? AverageRating,          // средна от измислените „чужди“ оценки
     string? Description = null,
     string? PosterUrl = null,
-    string? ImdbId = null);
+    string? ImdbId = null,
+    int? TmdbId = null);            // номерът на филма в TMDB (ако е импортиран оттам)
 
 internal sealed record SampleReview(
     int Id,
@@ -40,6 +41,13 @@ internal static class SampleData
         [18] = "Баща използва въображение и хумор, за да предпази сина си от ужаса на концлагера.",
         [29] = "Млад лъв трябва да приеме мястото си на крал след трагична загуба.",
         [32] = "Учителка в малък град се опитва да хване крадец в класа си, докато самата тя затъва в дългове."
+    };
+
+    // TMDB номера на два филма (все едно са импортирани от TMDB), за да се види проверката за дубликат.
+    public static readonly IReadOnlyDictionary<int, int> TmdbIds = new Dictionary<int, int>
+    {
+        [1] = 278,  // Изкуплението Шоушенк
+        [2] = 238   // Кръстникът
     };
 
     // IMDb идентификатори само за няколко филма (все едно са импортирани). Другите са въведени ръчно.

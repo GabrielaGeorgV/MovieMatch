@@ -22,6 +22,7 @@ public static class TemporaryServiceRegistration
         services.AddScoped<IGenreService>(sp => sp.GetRequiredService<SampleMovieService>());
 
         services.AddScoped<IAccountService, SampleAccountService>();
+        services.AddScoped<IImportService, SampleImportService>();
         return services;
     }
 }
