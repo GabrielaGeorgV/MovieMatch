@@ -1,9 +1,20 @@
-﻿@inherits LayoutComponentBase
+@inherits LayoutComponentBase
 
-@Body
+@* Общата рамка на всяка страница: меню горе, съдържание в средата, долен колонтитул. *@
+<div class="page">
+    <NavMenu />
 
-<div id="blazor-error-ui">
-    An unhandled error has occurred.
-    <a href="" class="reload">Reload</a>
-    <a class="dismiss">🗙</a>
+    <main class="content">
+        @Body
+    </main>
+
+    <footer class="site-footer">
+        MovieMatch · учебен проект по „Софтуерни технологии“
+    </footer>
+</div>
+
+<div id="blazor-error-ui" data-nosnippet>
+    Възникна неочаквана грешка.
+    <a href="." class="reload">Презареди</a>
+    <span class="dismiss">🗙</span>
 </div>

@@ -1,0 +1,161 @@
+/* Полупрозрачна лента най-горе със замъгляване на фона под нея.
+   Остава видима при превъртане. */
+.site-header {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: rgba(9, 14, 24, 0.72);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border-bottom: 1px solid var(--border);
+    color: var(--header-text);
+}
+
+.header-inner {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 0.6rem 1rem;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.5rem;
+}
+
+/* Логото: цветно квадратче с ▶ и „Match“ с градиент. */
+.brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+    font-size: 1.2rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    color: var(--header-text);
+    text-decoration: none;
+    padding: 0.35rem 0;
+}
+
+.logo {
+    display: inline-grid;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    border-radius: 9px;
+    background: var(--gradient);
+    color: var(--accent-text);
+    font-size: 0.85rem;
+    box-shadow: 0 4px 14px rgba(46, 230, 182, 0.35);
+}
+
+.brand-accent {
+    background: var(--gradient);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+}
+
+/* Връзките в менюто. ::deep е нужно, защото NavLink е отделен компонент. */
+.nav-links {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+}
+
+    .nav-links ::deep a {
+        color: var(--text-muted);
+        text-decoration: none;
+        font-weight: 500;
+        padding: 0.45rem 0.9rem;
+        border-radius: 999px;
+        transition: color 0.15s ease, background 0.15s ease;
+    }
+
+        .nav-links ::deep a:hover {
+            color: var(--header-text);
+            background: rgba(255, 255, 255, 0.06);
+        }
+
+        /* Текущата страница е оцветена, за да личи къде се намираш. */
+        .nav-links ::deep a.active {
+            color: var(--accent);
+            background: rgba(46, 230, 182, 0.12);
+        }
+
+        .nav-links ::deep a.btn-primary {
+            background: var(--gradient);
+            color: var(--accent-text);
+            font-weight: 600;
+        }
+
+/* Вход/изход отиват вдясно. */
+.account {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+    .account form {
+        margin: 0;
+    }
+
+    .account ::deep .user-name {
+        max-width: 16rem;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+/* Отметката е невидима, но може да се стигне с клавиатурата (Tab + интервал). */
+.nav-toggle {
+    position: absolute;
+    opacity: 0;
+    width: 1px;
+    height: 1px;
+}
+
+.nav-toggle-label {
+    display: none;
+    margin-left: auto;
+    font-size: 1.4rem;
+    line-height: 1;
+    padding: 0.45rem 0.65rem;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-strong);
+    cursor: pointer;
+}
+
+.nav-toggle:focus-visible + .nav-toggle-label {
+    outline: 2px solid var(--accent);
+}
+
+/* Под 768px (телефон, малък таблет): менюто се свива зад бутона ☰. */
+@media (max-width: 767.98px) {
+    .nav-toggle-label {
+        display: block;
+    }
+
+    .nav-links {
+        display: none;
+        flex-basis: 100%;
+        flex-direction: column;
+        align-items: stretch;
+        padding-bottom: 0.5rem;
+    }
+
+    .nav-toggle:checked ~ .nav-links {
+        display: flex;
+    }
+
+    .account {
+        margin-left: 0;
+        flex-direction: column;
+        align-items: stretch;
+        border-top: 1px solid var(--border);
+        padding-top: 0.5rem;
+    }
+
+        .account form .btn {
+            width: 100%;
+        }
+}

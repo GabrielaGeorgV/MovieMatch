@@ -1,0 +1,36 @@
+.pager {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    justify-content: center;
+    margin-top: 2rem;
+}
+
+    .pager a,
+    .pager span {
+        min-width: 2.4rem;
+        text-align: center;
+        padding: 0.4rem 0.65rem;
+        border-radius: 999px;
+        text-decoration: none;
+        color: var(--text);
+    }
+
+    .pager a {
+        background: rgba(255, 255, 255, 0.04);
+        border: 1px solid var(--border-strong);
+    }
+
+        .pager a:hover {
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+    .pager .current {
+        background: var(--gradient);
+        color: var(--accent-text);
+        font-weight: 700;
+    }
+
+    .pager .gap {
+        color: var(--text-muted);
+    }

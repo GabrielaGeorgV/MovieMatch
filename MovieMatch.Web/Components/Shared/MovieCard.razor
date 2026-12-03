@@ -1,0 +1,73 @@
+@using MovieMatch.Web.Temporary
+
+@* Карта на един филм: постер, оценка, заглавие, година, продължителност и жанрове.
+   Използва се в каталога, а по-късно и в препоръките и списъците. *@
+<a class="movie-card" href="@($"movies/{Movie.Id}")">
+    <div class="poster" style="@PosterBackground">
+        @if (!string.IsNullOrWhiteSpace(Movie.PosterUrl))
+        {
+            <img src="@Movie.PosterUrl" alt="" loading="lazy" />
+        }
+        else
+        {
+            <span class="initials" aria-hidden="true">@Initials</span>
+        }
+
+        @if (Movie.AverageRating is double rating)
+        {
+            <span class="score">
+                <span class="visually-hidden">Средна оценка </span>@rating.ToString("0.0")
+            </span>
+        }
+        else
+        {
+            <span class="score none" aria-hidden="true">—</span>
+        }
+    </div>
+
+    <div class="body">
+        <h2 class="title">@Movie.Title</h2>
+        <p class="meta">@Movie.ReleaseYear · @Movie.Duration мин</p>
+
+        @if (Movie.AverageRating is null)
+        {
+            <p class="no-rating">Още няма оценки</p>
+        }
+
+        <ul class="tags" aria-label="Жанрове">
+            @foreach (var genre in Movie.Genres)
+            {
+                <li>@genre</li>
+            }
+        </ul>
+    </div>
+</a>
+
+@code {
+    [Parameter, EditorRequired]
+    public MovieCardViewModel Movie { get; set; } = default!;
+
+    // Цветове за филмите без постер. Всеки филм винаги получава един и същи цвят.
+    private static readonly string[] Gradients =
+    [
+        "#2f5f9a, #152a45",
+        "#9a6a2f, #45301a",
+        "#5b3a9a, #291a45",
+        "#9a3a62, #451a2c",
+        "#2f9a83, #15453b",
+        "#9a3a3a, #451a1a",
+        "#3a7d9a, #1a3845",
+        "#6f9a2f, #31451a"
+    ];
+
+    private string PosterBackground =>
+        $"background: linear-gradient(160deg, {Gradients[Movie.Id % Gradients.Length]});";
+
+    // Първите букви на първите две думи, напр. „Тиха река“ → „ТР“.
+    private string Initials =>
+        string.Concat(Movie.Title
+            .Split(' ', StringSplitOptions.RemoveEmptyEntries)
+            .Where(word => char.IsLetter(word[0]))
+            .Take(2)
+            .Select(word => char.ToUpper(word[0])));
+}

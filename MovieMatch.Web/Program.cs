@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using MovieMatch.Web.Components;
 using MovieMatch.Web.Components.Account;
 using MovieMatch.Web.Data;
+using MovieMatch.Web.Temporary;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -34,6 +35,9 @@ builder.Services.AddIdentityCore<ApplicationUser>(options => options.SignIn.Requ
     .AddDefaultTokenProviders();
 
 builder.Services.AddSingleton<IEmailSender<ApplicationUser>, IdentityNoOpEmailSender>();
+
+// ВРЕМЕННО: 
+builder.Services.AddTemporarySampleServices();
 
 var app = builder.Build();
 

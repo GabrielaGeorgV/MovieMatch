@@ -1,0 +1,39 @@
+@* ВРЕМЕННА страница. Всеки адрес от менюто води тук, докато не направим истинската страница.
+   Когато направиш нова страница, махни нейния ред @page от този файл.
+   Каталогът (/movies) вече е готов и е махнат оттук. *@
+@page "/movies/{Id:int}"
+@page "/recommendations"
+@page "/my-lists"
+@page "/profile"
+@page "/admin"
+@inject NavigationManager NavigationManager
+
+<PageTitle>@title – MovieMatch</PageTitle>
+
+<h1>@title</h1>
+<div class="card">
+    <p class="muted">Тази страница още се разработва.</p>
+</div>
+
+@code {
+    // Номерът на филма при адрес като /movies/5. За другите адреси е 0.
+    [Parameter] public int Id { get; set; }
+
+    private string title = "";
+
+    protected override void OnParametersSet()
+    {
+        // Взимаме адреса без параметрите след "?" и избираме заглавие.
+        var path = NavigationManager.ToBaseRelativePath(NavigationManager.Uri).Split('?')[0];
+
+        title = path switch
+        {
+            _ when path.StartsWith("movies/") => $"Филм №{Id}",
+            "recommendations" => "Препоръки",
+            "my-lists" => "Моите списъци",
+            "profile" => "Профил",
+            "admin" => "Администрация",
+            _ => "MovieMatch"
+        };
+    }
+}

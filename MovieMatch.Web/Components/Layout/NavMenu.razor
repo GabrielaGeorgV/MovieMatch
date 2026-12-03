@@ -1,0 +1,78 @@
+@implements IDisposable
+@inject NavigationManager NavigationManager
+
+<header class="site-header">
+    <div class="header-inner">
+        <a class="brand" href="">
+            <span class="logo" aria-hidden="true">▶</span>
+            <span>Movie<span class="brand-accent">Match</span></span>
+        </a>
+
+        @* На телефон менюто се скрива зад бутон ☰. Отметката помни дали е отворено. *@
+        <input type="checkbox" id="nav-toggle" class="nav-toggle"
+               aria-label="Отвори или затвори менюто" @bind="menuOpen" />
+        <label for="nav-toggle" class="nav-toggle-label" aria-hidden="true">☰</label>
+
+        <nav class="nav-links" aria-label="Основно меню">
+            <NavLink href="movies">Каталог</NavLink>
+
+            @* Тези връзки се виждат само от влязъл потребител. *@
+            <AuthorizeView>
+                <Authorized>
+                    <NavLink href="recommendations">Препоръки</NavLink>
+                    <NavLink href="my-lists">Моите списъци</NavLink>
+                    <NavLink href="profile">Профил</NavLink>
+                </Authorized>
+            </AuthorizeView>
+
+            @* Само за администратори. Ще се появи, когато Член 5 добави ролите. *@
+            <AuthorizeView Roles="Admin">
+                <NavLink href="admin">Администрация</NavLink>
+            </AuthorizeView>
+
+            <div class="account">
+                <AuthorizeView>
+                    <Authorized>
+                        <NavLink href="Account/Manage" class="user-name">@context.User.Identity?.Name</NavLink>
+                        <form action="Account/Logout" method="post">
+                            <AntiforgeryToken />
+                            <input type="hidden" name="ReturnUrl" value="@currentUrl" />
+                            <button type="submit" class="btn btn-outline">Изход</button>
+                        </form>
+                    </Authorized>
+                    <NotAuthorized>
+                        <NavLink href="Account/Login">Вход</NavLink>
+                        <NavLink href="Account/Register" class="btn btn-primary">Регистрация</NavLink>
+                    </NotAuthorized>
+                </AuthorizeView>
+            </div>
+        </nav>
+    </div>
+</header>
+
+@code {
+    // Адресът на текущата страница. След изход потребителят се връща на нея.
+    private string? currentUrl;
+
+    // Дали менюто на телефон е отворено.
+    private bool menuOpen;
+
+    protected override void OnInitialized()
+    {
+        currentUrl = NavigationManager.ToBaseRelativePath(NavigationManager.Uri);
+        NavigationManager.LocationChanged += OnLocationChanged;
+    }
+
+    // При смяна на страницата запомняме новия адрес и затваряме менюто.
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
+    {
+        currentUrl = NavigationManager.ToBaseRelativePath(e.Location);
+        menuOpen = false;
+        StateHasChanged();
+    }
+
+    public void Dispose()
+    {
+        NavigationManager.LocationChanged -= OnLocationChanged;
+    }
+}
