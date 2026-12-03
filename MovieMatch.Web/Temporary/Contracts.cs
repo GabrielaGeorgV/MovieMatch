@@ -80,6 +80,21 @@ public sealed record MovieDetailsViewModel(
     ListType? MyListType,
     DateOnly? MyWatchedAt);
 
+/// <summary>Резултат след оценяване: моята оценка, новата средна и в кой списък е филмът сега.</summary>
+public sealed record RatingViewModel(
+    int MovieId,
+    int MyRating,
+    double? AverageRating,
+    int RatingCount,
+    ListType? MyListType);
+
+/// <summary>Един филм в личен списък.</summary>
+public sealed record ListItemViewModel(
+    MovieCardViewModel Movie,
+    ListType Type,
+    DateTime AddedAt,
+    DateOnly? WatchedAt);
+
 /// <summary>Елемент от падащо меню (жанр или език).</summary>
 public sealed record LookupItem(int Id, string Name);
 
@@ -114,6 +129,13 @@ public sealed class Result<T>
 
     public static Result<T> NotFound(string message) =>
         new() { Code = ResultCode.NotFound, Message = message };
+
+    public static Result<T> Unauthenticated() =>
+        new() { Code = ResultCode.Unauthenticated, Message = "Трябва да влезете в профила си." };
+
+    /// <summary>Грешка в едно поле, напр. ("Content", "Ревюто не може да е празно.").</summary>
+    public static Result<T> Invalid(string field, string message) =>
+        Validation(message, new Dictionary<string, string> { [field] = message });
 }
 
 /// <summary>Каталог на филми (част от IMovieService в архитектурата).</summary>
@@ -123,6 +145,35 @@ public interface IMovieService
 
     /// <summary>Един филм по номер. Ако го няма, връща ResultCode.NotFound.</summary>
     Task<Result<MovieDetailsViewModel>> GetMovieAsync(int movieId, CancellationToken ct = default);
+}
+
+/// <summary>Оценки 1–5 (FR-20, FR-23). Само за влязъл потребител.</summary>
+public interface IRatingService
+{
+    /// <summary>Поставя или сменя оценката. Филмът автоматично отива в „Гледани“.</summary>
+    Task<Result<RatingViewModel>> SetAsync(int movieId, int value, CancellationToken ct = default);
+
+    /// <summary>Изтрива оценката. Филмът остава в „Гледани“.</summary>
+    Task<Result<bool>> DeleteAsync(int movieId, CancellationToken ct = default);
+}
+
+/// <summary>Едно ревю на потребител за филм (FR-21).</summary>
+public interface IReviewService
+{
+    /// <summary>Създава ревю или редактира съществуващото. 1–2000 символа.</summary>
+    Task<Result<ReviewViewModel>> SaveAsync(int movieId, string content, CancellationToken ct = default);
+
+    Task<Result<bool>> DeleteAsync(int movieId, CancellationToken ct = default);
+}
+
+/// <summary>Списъци „Искам да гледам“ и „Гледани“ (FR-22).</summary>
+public interface IListService
+{
+    /// <summary>Слага филма в списък. Ако вече е в другия, го премества. Повторно добавяне не дублира.</summary>
+    Task<Result<ListItemViewModel>> MoveAsync(int movieId, ListType type, DateOnly? watchedAt, CancellationToken ct = default);
+
+    /// <summary>Маха филма от списъците. Оценката и ревюто остават.</summary>
+    Task<Result<bool>> RemoveAsync(int movieId, CancellationToken ct = default);
 }
 
 /// <summary>

@@ -7,10 +7,16 @@ public static class TemporaryServiceRegistration
 {
     public static IServiceCollection AddTemporarySampleServices(this IServiceCollection services)
     {
-        // Scoped: по едно копие за всеки посетител, за да знае услугата кой е влязъл.
+        // Singleton: едно общо „хранилище“ за всички посетители, докато сайтът работи.
+        services.AddSingleton<SampleStore>();
+
+        // Scoped: по едно копие на услугата за всеки посетител, за да знае кой е влязъл.
         services.AddScoped<SampleMovieService>();
         services.AddScoped<IMovieService>(sp => sp.GetRequiredService<SampleMovieService>());
         services.AddScoped<ILookupService>(sp => sp.GetRequiredService<SampleMovieService>());
+        services.AddScoped<IRatingService>(sp => sp.GetRequiredService<SampleMovieService>());
+        services.AddScoped<IReviewService>(sp => sp.GetRequiredService<SampleMovieService>());
+        services.AddScoped<IListService>(sp => sp.GetRequiredService<SampleMovieService>());
         return services;
     }
 }

@@ -1,0 +1,25 @@
+@* Избор на оценка от 1 до 5 със звезди. Всяка звезда е бутон, затова работи и с клавиатура (Tab + Enter). *@
+<div class="rating-input" role="group" aria-label="Вашата оценка от 1 до 5">
+    @for (int i = 1; i <= 5; i++)
+    {
+        int value = i; // копие на числото, за да го „запомни“ бутонът
+        <button type="button"
+                class="star @(Value >= value ? "on" : "")"
+                aria-pressed="@(Value == value ? "true" : "false")"
+                aria-label="@($"Оцени с {value} от 5")"
+                title="@($"{value} от 5")"
+                disabled="@Disabled"
+                @onclick="() => OnRate.InvokeAsync(value)">★</button>
+    }
+</div>
+
+@code {
+    /// <summary>Текущата оценка или null, ако няма.</summary>
+    [Parameter] public int? Value { get; set; }
+
+    /// <summary>true, докато се записва нещо, за да не се натисне два пъти.</summary>
+    [Parameter] public bool Disabled { get; set; }
+
+    /// <summary>Вика се с избраното число (1–5).</summary>
+    [Parameter] public EventCallback<int> OnRate { get; set; }
+}

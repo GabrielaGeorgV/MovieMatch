@@ -1,0 +1,21 @@
+.result-message {
+    display: flex;
+    gap: 0.6rem;
+    align-items: flex-start;
+    padding: 0.65rem 1rem;
+    border-radius: var(--radius-sm);
+    margin-bottom: 1rem;
+    font-size: 0.95rem;
+}
+
+    .result-message.ok {
+        color: var(--success);
+        background: rgba(79, 211, 140, 0.08);
+        border: 1px solid rgba(79, 211, 140, 0.4);
+    }
+
+    .result-message.error {
+        color: var(--danger);
+        background: rgba(255, 122, 112, 0.08);
+        border: 1px solid rgba(255, 122, 112, 0.45);
+    }

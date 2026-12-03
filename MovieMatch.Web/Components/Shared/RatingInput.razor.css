@@ -1,0 +1,42 @@
+.rating-input {
+    display: inline-flex;
+    gap: 0.15rem;
+}
+
+.star {
+    font-size: 1.9rem;
+    line-height: 1;
+    padding: 0.1rem 0.15rem;
+    background: none;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    color: #3a4a5c;
+    transition: color 0.1s ease, transform 0.1s ease;
+}
+
+    .star.on {
+        color: var(--rating);
+    }
+
+    .star:disabled {
+        cursor: wait;
+        opacity: 0.6;
+    }
+
+/* При посочване: светват звездите до мишката, а след нея угасват. */
+.rating-input:hover .star:not(:disabled) {
+    color: var(--rating);
+}
+
+.rating-input .star:hover ~ .star:not(:disabled) {
+    color: #3a4a5c;
+}
+
+.star:not(:disabled):hover {
+    transform: scale(1.15);
+}
+
+.star:focus-visible {
+    outline: 2px solid var(--accent);
+}

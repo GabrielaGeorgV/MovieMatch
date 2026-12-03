@@ -1,0 +1,89 @@
+.list-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem 1rem;
+}
+
+/* Два бутона, слепени един до друг. */
+.segments {
+    display: inline-flex;
+    border: 1px solid var(--border-strong);
+    border-radius: 999px;
+    overflow: hidden;
+}
+
+.seg {
+    font: inherit;
+    font-size: 0.92rem;
+    font-weight: 600;
+    padding: 0.5rem 1rem;
+    border: none;
+    background: rgba(255, 255, 255, 0.03);
+    color: var(--text);
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease;
+}
+
+    .seg + .seg {
+        border-left: 1px solid var(--border-strong);
+    }
+
+    .seg:hover:not(:disabled) {
+        background: rgba(255, 255, 255, 0.08);
+    }
+
+    .seg.on {
+        background: var(--gradient);
+        color: var(--accent-text);
+    }
+
+    .seg:disabled,
+    .remove:disabled {
+        cursor: wait;
+        opacity: 0.6;
+    }
+
+.remove {
+    font: inherit;
+    font-size: 0.88rem;
+    background: none;
+    border: none;
+    padding: 0.25rem 0;
+    color: var(--text-muted);
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+    .remove:hover:not(:disabled) {
+        color: var(--danger);
+    }
+
+.watched-date {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    flex-basis: 100%;
+    max-width: 14rem;
+}
+
+    .watched-date > span {
+        font-size: 0.8rem;
+        font-weight: 600;
+        color: var(--text-muted);
+    }
+
+/* Тесен телефон: двата бутона заемат цялата ширина и не се пренасят на два реда. */
+@media (max-width: 420px) {
+    .segments {
+        display: flex;
+        width: 100%;
+    }
+
+    .seg {
+        flex: 1;
+        white-space: nowrap;
+        font-size: 0.84rem;
+        padding: 0.55rem 0.5rem;
+    }
+}

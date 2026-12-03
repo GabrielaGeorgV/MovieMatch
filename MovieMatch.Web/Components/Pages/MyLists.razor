@@ -1,0 +1,237 @@
+@page "/my-lists"
+@attribute [Authorize]
+@using System.Globalization
+@using Microsoft.AspNetCore.Authorization
+@using MovieMatch.Web.Components.Shared
+@using MovieMatch.Web.Temporary
+@inject IListService ListService
+
+<PageTitle>Моите списъци – MovieMatch</PageTitle>
+
+<h1>Моите списъци</h1>
+
+@* Два раздела. Избраният се пази в адреса (?tab=watched), за да работи „Назад“. *@
+<nav class="tabs" aria-label="Списъци">
+    <a href="my-lists" class="tab @(ShowWatched ? "" : "active")" aria-current="@(ShowWatched ? null : "page")">
+        <span aria-hidden="true">🔖</span> Искам да гледам
+        <span class="count">@(lists?.WantToWatch.Count ?? 0)</span>
+    </a>
+    <a href="my-lists?tab=watched" class="tab @(ShowWatched ? "active" : "")" aria-current="@(ShowWatched ? "page" : null)">
+        <span aria-hidden="true">✓</span> Гледани
+        <span class="count">@(lists?.Watched.Count ?? 0)</span>
+    </a>
+</nav>
+
+<ResultMessage Text="@message" IsError="@messageIsError">
+    @if (lastRemoved is not null)
+    {
+        <button type="button" class="undo" disabled="@busy" @onclick="UndoRemove">Върни</button>
+    }
+</ResultMessage>
+
+@if (lists is null && loadError is null)
+{
+    <p class="muted">Зареждане…</p>
+}
+else if (lists is null)
+{
+    <div class="alert alert-danger" role="alert">@loadError</div>
+}
+else
+{
+    var items = ShowWatched ? lists.Watched : lists.WantToWatch;
+
+    if (items.Count == 0)
+    {
+        <div class="empty card">
+            <p class="empty-icon" aria-hidden="true">@(ShowWatched ? "🎬" : "🔖")</p>
+            @if (ShowWatched)
+            {
+                <h2>Още нямате гледани филми</h2>
+                <p class="muted">Когато оцените филм, той се появява тук автоматично.</p>
+            }
+            else
+            {
+                <h2>Списъкът е празен</h2>
+                <p class="muted">Добавете филми, които искате да гледате, от страницата на всеки филм.</p>
+            }
+            <a class="btn btn-primary" href="movies">Разгледай каталога</a>
+        </div>
+    }
+    else
+    {
+        <ul class="items">
+            @foreach (var item in items)
+            {
+                var movie = item.Movie;
+                <li @key="movie.Id" class="item card">
+                    <a class="thumb" href="@($"movies/{movie.Id}")" style="@PosterBackground(movie.Id)" tabindex="-1" aria-hidden="true">
+                        @Initials(movie.Title)
+                    </a>
+
+                    <div class="item-main">
+                        <a class="item-title" href="@($"movies/{movie.Id}")">@movie.Title</a>
+                        <p class="meta">
+                            @movie.ReleaseYear · @movie.Duration мин · @string.Join(", ", movie.Genres)
+                        </p>
+                        <p class="dates muted">
+                            Добавен на @item.AddedAt.ToString("d MMMM yyyy", Bg)
+                            @if (item.WatchedAt is DateOnly watchedAt)
+                            {
+                                <span> · гледан на @watchedAt.ToString("d MMMM yyyy", Bg)</span>
+                            }
+                        </p>
+
+                        @if (item.MyRating is int rating)
+                        {
+                            <p class="my-rating">
+                                <span class="mini-stars" aria-label="@($"Вашата оценка: {rating} от 5")">
+                                    <span aria-hidden="true">@(new string('★', rating))<span class="off">@(new string('★', 5 - rating))</span></span>
+                                </span>
+                            </p>
+                        }
+                        else if (item.Type == ListType.Watched)
+                        {
+                            <p class="my-rating"><a href="@($"movies/{movie.Id}")">Оценете филма</a></p>
+                        }
+                    </div>
+
+                    <div class="item-actions">
+                        <ListButtons Current="item.Type"
+                                     WatchedAt="item.WatchedAt"
+                                     Disabled="busy"
+                                     OnMove="@(type => Move(item, type))"
+                                     OnRemove="@(() => Remove(item))"
+                                     OnWatchedAtChanged="@(date => SetWatchedAt(item, date))" />
+                    </div>
+                </li>
+            }
+        </ul>
+    }
+}
+
+@code {
+    [SupplyParameterFromQuery(Name = "tab")] public string? Tab { get; set; }
+
+    private static readonly CultureInfo Bg = CultureInfo.GetCultureInfo("bg-BG");
+
+    private MyListsViewModel? lists;
+    private string? loadError;
+    private bool busy;
+    private string? message;
+    private bool messageIsError;
+    private ListItemViewModel? lastRemoved; // за бутона „Върни“
+
+    private bool ShowWatched => Tab == "watched";
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    protected override void OnParametersSet()
+    {
+        // Смяна на раздела: махаме старото съобщение.
+        message = null;
+        lastRemoved = null;
+    }
+
+    private async Task LoadAsync()
+    {
+        var loaded = await ListService.GetMyListsAsync();
+        if (loaded.IsSuccess)
+        {
+            lists = loaded.Value;
+            loadError = null;
+        }
+        else
+        {
+            loadError = loaded.Message ?? "Списъците не можаха да се заредят. Опитайте отново.";
+        }
+    }
+
+    // ===== Действия =====
+
+    private Task Move(ListItemViewModel item, ListType type) =>
+        RunAsync(() => ListService.MoveAsync(item.Movie.Id, type, type == ListType.Watched ? item.WatchedAt : null),
+                 item.Type == type
+                     ? $"„{item.Movie.Title}“ вече е тук."
+                     : $"„{item.Movie.Title}“ е преместен в „{ListName(type)}“.");
+
+    private Task SetWatchedAt(ListItemViewModel item, DateOnly? date) =>
+        RunAsync(() => ListService.MoveAsync(item.Movie.Id, ListType.Watched, date),
+                 date is null ? "Датата на гледане е махната." : "Датата на гледане е запазена.");
+
+    private async Task Remove(ListItemViewModel item)
+    {
+        bool ok = await RunAsync(() => ListService.RemoveAsync(item.Movie.Id),
+                                 $"„{item.Movie.Title}“ е премахнат от списъците. Оценката и ревюто остават.");
+        if (ok)
+            lastRemoved = item; // помним го, за да може да се върне
+    }
+
+    private async Task UndoRemove()
+    {
+        if (lastRemoved is not { } item) return;
+        bool ok = await RunAsync(() => ListService.MoveAsync(item.Movie.Id, item.Type, item.WatchedAt),
+                                 $"„{item.Movie.Title}“ е върнат в „{ListName(item.Type)}“.");
+        if (ok)
+            lastRemoved = null;
+    }
+
+    /// <summary>Изпълнява действие, показва съобщение и презарежда списъците. Връща true при успех.</summary>
+    private async Task<bool> RunAsync<T>(Func<Task<Result<T>>> action, string successText)
+    {
+        if (busy) return false; // пазим от двойно натискане
+        busy = true;
+        message = null;
+        lastRemoved = null;
+
+        try
+        {
+            var actionResult = await action();
+            if (actionResult.IsSuccess)
+            {
+                message = successText;
+                messageIsError = false;
+                await LoadAsync();
+                return true;
+            }
+
+            message = actionResult.FieldErrors.Count > 0
+                ? string.Join(" ", actionResult.FieldErrors.Values)
+                : actionResult.Message ?? "Нещо се обърка. Опитайте отново.";
+            messageIsError = true;
+            return false;
+        }
+        catch (Exception)
+        {
+            // Не показваме техническите подробности на потребителя.
+            message = "Нещо се обърка. Опитайте отново.";
+            messageIsError = true;
+            return false;
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    // ===== Помощни =====
+
+    private static string ListName(ListType type) =>
+        type == ListType.Watched ? "Гледани" : "Искам да гледам";
+
+    private static string Initials(string title) =>
+        string.Concat(title
+            .Split(' ', StringSplitOptions.RemoveEmptyEntries)
+            .Where(word => char.IsLetter(word[0]))
+            .Take(2)
+            .Select(word => char.ToUpper(word[0])));
+
+    private static readonly string[] Gradients =
+    [
+        "#2f5f9a, #152a45", "#9a6a2f, #45301a", "#5b3a9a, #291a45", "#9a3a62, #451a2c",
+        "#2f9a83, #15453b", "#9a3a3a, #451a1a", "#3a7d9a, #1a3845", "#6f9a2f, #31451a"
+    ];
+
+    private static string PosterBackground(int movieId) =>
+        $"background: linear-gradient(160deg, {Gradients[movieId % Gradients.Length]});";
+}

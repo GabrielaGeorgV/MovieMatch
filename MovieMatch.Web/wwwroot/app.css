@@ -141,6 +141,22 @@ hr {
         background: rgba(255, 255, 255, 0.08);
     }
 
+.btn-danger {
+    background: var(--danger);
+    color: #1a0605;
+}
+
+    .btn-danger:hover {
+        box-shadow: 0 6px 20px rgba(255, 122, 112, 0.3);
+    }
+
+.btn:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+    transform: none;
+    box-shadow: none;
+}
+
 .btn-lg {
     padding: 0.8rem 1.5rem;
     font-size: 1.05rem;

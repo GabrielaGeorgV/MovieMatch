@@ -142,7 +142,7 @@
         margin: 0;
     }
 
-/* ===== Лично ===== */
+/* ===== Лично: оценка, списък, ново ревю ===== */
 .mine {
     margin-bottom: 2rem;
 }
@@ -154,14 +154,14 @@
 .mine-grid {
     display: flex;
     flex-wrap: wrap;
-    gap: 1rem 3rem;
+    gap: 1.5rem 3rem;
 }
 
-    .mine-grid > div {
-        display: flex;
-        flex-direction: column;
-        gap: 0.2rem;
-    }
+.mine-block {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+}
 
 .label {
     font-size: 0.8rem;
@@ -169,14 +169,98 @@
     color: var(--text-muted);
 }
 
-.stars {
-    font-size: 1.35rem;
-    letter-spacing: 0.1em;
-    color: var(--rating);
+.hint {
+    font-size: 0.88rem;
 }
 
-    .stars .off {
-        color: #3a4a5c;
+/* Бутон, който изглежда като връзка (за по-малки действия). */
+.link-button {
+    font: inherit;
+    font-size: 0.88rem;
+    background: none;
+    border: none;
+    padding: 0;
+    color: var(--text-muted);
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+    .link-button:hover:not(:disabled) {
+        color: var(--accent);
+    }
+
+    .link-button.danger:hover:not(:disabled) {
+        color: var(--danger);
+    }
+
+    .link-button:disabled {
+        cursor: wait;
+        opacity: 0.6;
+    }
+
+.new-review {
+    margin-top: 1.75rem;
+    padding-top: 1.5rem;
+    border-top: 1px solid var(--border);
+}
+
+    .new-review h3 {
+        font-size: 1rem;
+    }
+
+/* Формата за ревю (нова и редакция). */
+.review-form {
+    display: grid;
+    gap: 0.6rem;
+}
+
+    .review-form textarea {
+        resize: vertical;
+        min-height: 6.5rem;
+    }
+
+.form-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+}
+
+.form-buttons {
+    display: flex;
+    gap: 0.5rem;
+}
+
+.too-long {
+    color: var(--danger);
+}
+
+.edit-area {
+    margin-top: 0.25rem;
+}
+
+.review-actions {
+    display: flex;
+    gap: 1rem;
+    margin-top: 0.75rem;
+}
+
+/* „Да изтрия ли ревюто?“ */
+.confirm {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.75rem;
+    margin-top: 0.75rem;
+    padding: 0.75rem 1rem;
+    border-radius: var(--radius-sm);
+    border: 1px solid rgba(255, 122, 112, 0.45);
+    background: rgba(255, 122, 112, 0.08);
+}
+
+    .confirm > span {
+        flex: 1 1 14rem;
     }
 
 .actions {

@@ -1,0 +1,66 @@
+@using System.Globalization
+@using MovieMatch.Web.Temporary
+
+@* Бутони за личните списъци: „Искам да гледам“ / „Гледан“ / „Премахни“.
+   Ще се ползват и в препоръките, и в „Моите списъци“. *@
+<div class="list-buttons">
+    <div class="segments" role="group" aria-label="Личен списък">
+        <button type="button"
+                class="seg @(Current == ListType.WantToWatch ? "on" : "")"
+                aria-pressed="@(Current == ListType.WantToWatch ? "true" : "false")"
+                disabled="@Disabled"
+                @onclick="() => OnMove.InvokeAsync(ListType.WantToWatch)">
+            <span aria-hidden="true">🔖</span> Искам да гледам
+        </button>
+        <button type="button"
+                class="seg @(Current == ListType.Watched ? "on" : "")"
+                aria-pressed="@(Current == ListType.Watched ? "true" : "false")"
+                disabled="@Disabled"
+                @onclick="() => OnMove.InvokeAsync(ListType.Watched)">
+            <span aria-hidden="true">✓</span> Гледан
+        </button>
+    </div>
+
+    @if (Current is not null)
+    {
+        <button type="button" class="remove" disabled="@Disabled" @onclick="OnRemove">
+            Премахни от списъците
+        </button>
+    }
+
+    @if (ShowDate && Current == ListType.Watched)
+    {
+        <label class="watched-date">
+            <span>Дата на гледане (по желание)</span>
+            <input type="date" class="form-control"
+                   value="@(WatchedAt?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture))"
+                   max="@(DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture))"
+                   disabled="@Disabled"
+                   @onchange="ChangeDate" />
+        </label>
+    }
+</div>
+
+@code {
+    /// <summary>В кой списък е филмът сега (null = в никой).</summary>
+    [Parameter] public ListType? Current { get; set; }
+
+    [Parameter] public DateOnly? WatchedAt { get; set; }
+
+    [Parameter] public bool Disabled { get; set; }
+
+    /// <summary>Дали да се показва полето за дата при „Гледан“.</summary>
+    [Parameter] public bool ShowDate { get; set; } = true;
+
+    [Parameter] public EventCallback<ListType> OnMove { get; set; }
+    [Parameter] public EventCallback OnRemove { get; set; }
+    [Parameter] public EventCallback<DateOnly?> OnWatchedAtChanged { get; set; }
+
+    private Task ChangeDate(ChangeEventArgs e)
+    {
+        // Празно поле = без дата.
+        DateOnly? date = DateOnly.TryParseExact(e.Value?.ToString(), "yyyy-MM-dd",
+            CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsed) ? parsed : null;
+        return OnWatchedAtChanged.InvokeAsync(date);
+    }
+}

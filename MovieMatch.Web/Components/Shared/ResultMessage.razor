@@ -1,0 +1,14 @@
+@* Кратко съобщение след действие: зелено при успех, червено при грешка.
+   Екранните четци го прочитат на глас (role="status" / role="alert"). *@
+@if (!string.IsNullOrWhiteSpace(Text))
+{
+    <div class="result-message @(IsError ? "error" : "ok")" role="@(IsError ? "alert" : "status")">
+        <span aria-hidden="true">@(IsError ? "⚠" : "✓")</span>
+        <span>@Text</span>
+    </div>
+}
+
+@code {
+    [Parameter] public string? Text { get; set; }
+    [Parameter] public bool IsError { get; set; }
+}
