@@ -4,9 +4,11 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
-namespace MovieMatch.Data.Identity
+using Microsoft.AspNetCore.Identity;
+
+namespace MovieMatch.Data.Identity;
+
+public class ApplicationUser : IdentityUser
 {
-    internal class ApplicationUser
-    {
-    }
+
 }
