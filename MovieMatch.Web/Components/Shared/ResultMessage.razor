@@ -1,14 +1,19 @@
 @* Кратко съобщение след действие: зелено при успех, червено при грешка.
-   Екранните четци го прочитат на глас (role="status" / role="alert"). *@
+   Екранните четци го прочитат на глас (role="status" / role="alert").
+   По желание може да има и бутон вътре (напр. „Върни“). *@
 @if (!string.IsNullOrWhiteSpace(Text))
 {
     <div class="result-message @(IsError ? "error" : "ok")" role="@(IsError ? "alert" : "status")">
         <span aria-hidden="true">@(IsError ? "⚠" : "✓")</span>
-        <span>@Text</span>
+        <span class="text">@Text</span>
+        @ChildContent
     </div>
 }
 
 @code {
     [Parameter] public string? Text { get; set; }
     [Parameter] public bool IsError { get; set; }
+
+    /// <summary>Допълнително съдържание след текста, напр. бутон „Върни“.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
 }

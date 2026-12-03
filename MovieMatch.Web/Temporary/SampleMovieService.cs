@@ -305,8 +305,42 @@ internal sealed class SampleMovieService(AuthenticationStateProvider authenticat
 
             data.Lists[movieId] = entry;
 
-            return Result<ListItemViewModel>.Success(new ListItemViewModel(
-                ToCard(movie, Stats(movie).Average), entry.Type, entry.AddedAt, entry.WatchedAt));
+            return Result<ListItemViewModel>.Success(ToListItem(movie, entry, data));
+        }
+    }
+
+    public async Task<Result<MyListsViewModel>> GetMyListsAsync(CancellationToken ct = default)
+    {
+        await Task.Delay(150, ct);
+
+        string? me = await CurrentUserNameAsync();
+        if (me is null)
+            return Result<MyListsViewModel>.Unauthenticated();
+
+        lock (store.Sync)
+        {
+            var data = store.For(me);
+
+            var items = data.Lists
+                .Select(pair => (Movie: Find(pair.Key), Entry: pair.Value))
+                .Where(x => x.Movie is not null)
+                .Select(x => ToListItem(x.Movie!, x.Entry, data))
+                .ToList();
+
+            // „Искам да гледам“: последно добавените отгоре.
+            var wantToWatch = items
+                .Where(i => i.Type == ListType.WantToWatch)
+                .OrderByDescending(i => i.AddedAt)
+                .ToList();
+
+            // „Гледани“: последно гледаните отгоре (ако няма дата — по датата на добавяне).
+            var watched = items
+                .Where(i => i.Type == ListType.Watched)
+                .OrderByDescending(i => i.WatchedAt?.ToDateTime(TimeOnly.MinValue) ?? i.AddedAt)
+                .ThenByDescending(i => i.AddedAt)
+                .ToList();
+
+            return Result<MyListsViewModel>.Success(new MyListsViewModel(wantToWatch, watched));
         }
     }
 
@@ -361,7 +395,7 @@ internal sealed class SampleMovieService(AuthenticationStateProvider authenticat
 
         if (movie.AverageRating is double sampleAverage)
         {
-            int sampleCount = 12 + movie.Id * 37 % 180; // измислен брой „чужди“ оценки
+            int sampleCount = 2 + movie.Id % 4; // измислен брой „чужди“ оценки (малък, за да личи всяка нова)
             sum = sampleAverage * sampleCount;
             count = sampleCount;
         }
@@ -377,6 +411,14 @@ internal sealed class SampleMovieService(AuthenticationStateProvider authenticat
 
         return count == 0 ? (null, 0) : (sum / count, count);
     }
+
+    /// <summary>Викай само вътре в lock (store.Sync).</summary>
+    private ListItemViewModel ToListItem(SampleMovie movie, ListEntry entry, UserData data) => new(
+        ToCard(movie, Stats(movie).Average),
+        entry.Type,
+        entry.AddedAt,
+        entry.WatchedAt,
+        data.Ratings.TryGetValue(movie.Id, out var rating) ? rating : null);
 
     private static string GenreName(int id) => SampleData.Genres.First(g => g.Id == id).Name;
 

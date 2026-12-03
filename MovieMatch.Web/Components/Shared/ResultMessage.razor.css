@@ -8,6 +8,10 @@
     font-size: 0.95rem;
 }
 
+    .result-message .text {
+        flex: 1;
+    }
+
     .result-message.ok {
         color: var(--success);
         background: rgba(79, 211, 140, 0.08);

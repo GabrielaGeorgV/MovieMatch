@@ -93,7 +93,15 @@ public sealed record ListItemViewModel(
     MovieCardViewModel Movie,
     ListType Type,
     DateTime AddedAt,
-    DateOnly? WatchedAt);
+    DateOnly? WatchedAt,
+    int? MyRating);
+
+/// <summary>
+/// Двата лични списъка. ЧЕТЕНЕТО ЛИПСВА в архитектурата (въпрос 2 в M2-01) — това е нашето предложение.
+/// </summary>
+public sealed record MyListsViewModel(
+    IReadOnlyList<ListItemViewModel> WantToWatch,
+    IReadOnlyList<ListItemViewModel> Watched);
 
 /// <summary>Елемент от падащо меню (жанр или език).</summary>
 public sealed record LookupItem(int Id, string Name);
@@ -169,6 +177,9 @@ public interface IReviewService
 /// <summary>Списъци „Искам да гледам“ и „Гледани“ (FR-22).</summary>
 public interface IListService
 {
+    /// <summary>Двата списъка на текущия потребител. Най-новите са най-отгоре.</summary>
+    Task<Result<MyListsViewModel>> GetMyListsAsync(CancellationToken ct = default);
+
     /// <summary>Слага филма в списък. Ако вече е в другия, го премества. Повторно добавяне не дублира.</summary>
     Task<Result<ListItemViewModel>> MoveAsync(int movieId, ListType type, DateOnly? watchedAt, CancellationToken ct = default);
 
