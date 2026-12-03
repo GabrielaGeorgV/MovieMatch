@@ -7,9 +7,10 @@ public static class TemporaryServiceRegistration
 {
     public static IServiceCollection AddTemporarySampleServices(this IServiceCollection services)
     {
-        services.AddSingleton<SampleMovieService>();
-        services.AddSingleton<IMovieService>(sp => sp.GetRequiredService<SampleMovieService>());
-        services.AddSingleton<ILookupService>(sp => sp.GetRequiredService<SampleMovieService>());
+        // Scoped: по едно копие за всеки посетител, за да знае услугата кой е влязъл.
+        services.AddScoped<SampleMovieService>();
+        services.AddScoped<IMovieService>(sp => sp.GetRequiredService<SampleMovieService>());
+        services.AddScoped<ILookupService>(sp => sp.GetRequiredService<SampleMovieService>());
         return services;
     }
 }

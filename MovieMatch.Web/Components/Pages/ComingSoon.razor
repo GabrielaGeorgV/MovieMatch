@@ -1,7 +1,6 @@
 @* ВРЕМЕННА страница. Всеки адрес от менюто води тук, докато не направим истинската страница.
    Когато направиш нова страница, махни нейния ред @page от този файл.
-   Каталогът (/movies) вече е готов и е махнат оттук. *@
-@page "/movies/{Id:int}"
+   Каталогът (/movies) и страницата на филм (/movies/5) вече са готови и са махнати оттук. *@
 @page "/recommendations"
 @page "/my-lists"
 @page "/profile"
@@ -16,9 +15,6 @@
 </div>
 
 @code {
-    // Номерът на филма при адрес като /movies/5. За другите адреси е 0.
-    [Parameter] public int Id { get; set; }
-
     private string title = "";
 
     protected override void OnParametersSet()
@@ -28,7 +24,6 @@
 
         title = path switch
         {
-            _ when path.StartsWith("movies/") => $"Филм №{Id}",
             "recommendations" => "Препоръки",
             "my-lists" => "Моите списъци",
             "profile" => "Профил",

@@ -1,11 +1,13 @@
 // ВРЕМЕННА услуга. Прави в паметта това, което истинската ще прави в базата:
-// филтри (FR-12), подреждане и страници по 20 (FR-13).
+// филтри (FR-12), подреждане и страници по 20 (FR-13), данни за един филм (FR-11).
 
 using System.Globalization;
+using Microsoft.AspNetCore.Components.Authorization;
 
 namespace MovieMatch.Web.Temporary;
 
-internal sealed class SampleMovieService : IMovieService, ILookupService
+internal sealed class SampleMovieService(AuthenticationStateProvider authenticationStateProvider)
+    : IMovieService, ILookupService
 {
     private static readonly StringComparer BulgarianTitleComparer =
         StringComparer.Create(CultureInfo.GetCultureInfo("bg-BG"), ignoreCase: true);
@@ -78,18 +80,71 @@ internal sealed class SampleMovieService : IMovieService, ILookupService
             new PagedResult<MovieCardViewModel>(items, sorted.Count, page, MovieSearchQuery.PageSize));
     }
 
+    public async Task<Result<MovieDetailsViewModel>> GetMovieAsync(int movieId, CancellationToken ct = default)
+    {
+        await Task.Delay(150, ct);
+
+        var movie = SampleData.Movies.FirstOrDefault(m => m.Id == movieId);
+        if (movie is null)
+            return Result<MovieDetailsViewModel>.NotFound("Филмът не е намерен.");
+
+        // Кой е влязъл? Гостът не вижда лични данни и „моите“ ревюта не са негови.
+        var user = (await authenticationStateProvider.GetAuthenticationStateAsync()).User;
+        bool isAuthenticated = user.Identity?.IsAuthenticated == true;
+        string myName = user.Identity?.Name ?? "Вие";
+
+        var reviews = SampleData.Reviews
+            .Where(r => r.MovieId == movieId)
+            .Where(r => isAuthenticated || !r.IsMine)      // гостът не вижда „моето“ примерно ревю
+            .OrderByDescending(r => r.IsMine)              // моето ревю е най-отгоре
+            .ThenByDescending(r => r.CreatedAt)            // после най-новите
+            .Select(r => new ReviewViewModel(
+                r.Id,
+                r.IsMine ? myName : r.AuthorName,
+                r.CreatedAt,
+                r.UpdatedAt,
+                r.Content,
+                r.IsMine))
+            .ToList();
+
+        var mine = isAuthenticated && SampleData.MyData.TryGetValue(movieId, out var data)
+            ? data
+            : (Rating: (int?)null, List: (ListType?)null, WatchedAt: (DateOnly?)null);
+
+        var details = new MovieDetailsViewModel(
+            movie.Id,
+            movie.Title,
+            movie.ReleaseYear,
+            movie.Duration,
+            SampleData.Descriptions.GetValueOrDefault(movie.Id),
+            PosterUrl: null,
+            SampleData.ImdbIds.GetValueOrDefault(movie.Id),
+            movie.GenreIds.Select(GenreName).ToList(),
+            movie.LanguageIds.Select(id => SampleData.Languages.First(l => l.Id == id).Name).ToList(),
+            movie.AverageRating,
+            RatingCount: movie.AverageRating is null ? 0 : 12 + movie.Id * 37 % 180, // измислен брой
+            reviews,
+            mine.Rating,
+            mine.List,
+            mine.WatchedAt);
+
+        return Result<MovieDetailsViewModel>.Success(details);
+    }
+
     public Task<IReadOnlyList<LookupItem>> GetGenresAsync(CancellationToken ct = default) =>
         Task.FromResult(SampleData.Genres);
 
     public Task<IReadOnlyList<LookupItem>> GetLanguagesAsync(CancellationToken ct = default) =>
         Task.FromResult(SampleData.Languages);
 
+    private static string GenreName(int id) => SampleData.Genres.First(g => g.Id == id).Name;
+
     private static MovieCardViewModel ToCard(SampleMovie m) => new(
         m.Id,
         m.Title,
         m.ReleaseYear,
         m.Duration,
-        m.GenreIds.Select(id => SampleData.Genres.First(g => g.Id == id).Name).ToList(),
+        m.GenreIds.Select(GenreName).ToList(),
         PosterUrl: null,
         m.AverageRating);
 }

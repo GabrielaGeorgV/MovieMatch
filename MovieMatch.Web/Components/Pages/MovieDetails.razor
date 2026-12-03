@@ -1,0 +1,233 @@
+@page "/movies/{Id:int}"
+@using System.Globalization
+@using MovieMatch.Web.Temporary
+@implements IDisposable
+@inject IMovieService MovieService
+
+@if (result is null)
+{
+    <PageTitle>Зареждане… – MovieMatch</PageTitle>
+    <p class="muted">Зареждане…</p>
+}
+else if (!result.IsSuccess || result.Value is null)
+{
+    @* Няма такъв филм (напр. /movies/9999). *@
+    <PageTitle>Филмът не е намерен – MovieMatch</PageTitle>
+    <div class="card not-found">
+        <p class="icon" aria-hidden="true">🎬</p>
+        <h1>Филмът не е намерен</h1>
+        <p class="muted">Възможно е да е бил изтрит или адресът да е грешен.</p>
+        <a class="btn btn-primary" href="movies">Към каталога</a>
+    </div>
+}
+else
+{
+    var movie = result.Value;
+
+    <PageTitle>@movie.Title (@movie.ReleaseYear) – MovieMatch</PageTitle>
+
+    <a class="back" href="movies">← Към каталога</a>
+
+    @* ===== Основни данни ===== *@
+    <article class="details">
+        <div class="poster" style="@PosterBackground(movie)">
+            @if (!string.IsNullOrWhiteSpace(movie.PosterUrl))
+            {
+                <img src="@movie.PosterUrl" alt="Постер на @movie.Title" />
+            }
+            else
+            {
+                <span class="initials" aria-hidden="true">@Initials(movie.Title)</span>
+            }
+        </div>
+
+        <div class="info">
+            <h1>@movie.Title</h1>
+
+            <p class="facts">
+                <span>@movie.ReleaseYear</span>
+                <span>@FormatDuration(movie.Duration)</span>
+                @if (movie.ImdbId is not null)
+                {
+                    <a href="@($"https://www.imdb.com/title/{movie.ImdbId}/")" target="_blank" rel="noopener noreferrer">
+                        IMDb ↗
+                    </a>
+                }
+            </p>
+
+            <ul class="genres" aria-label="Жанрове">
+                @foreach (var genre in movie.Genres)
+                {
+                    <li>@genre</li>
+                }
+            </ul>
+
+            <div class="rating">
+                @if (movie.AverageRating is double average)
+                {
+                    <span class="big-score" aria-hidden="true">@average.ToString("0.0", Bg)</span>
+                    <div>
+                        <strong>@average.ToString("0.0", Bg) от 5</strong>
+                        <span class="muted">@movie.RatingCount @(movie.RatingCount == 1 ? "оценка" : "оценки")</span>
+                    </div>
+                }
+                else
+                {
+                    <span class="big-score none" aria-hidden="true">—</span>
+                    <div>
+                        <strong>Още няма оценки</strong>
+                        <span class="muted">Бъдете първият, който ще оцени филма.</span>
+                    </div>
+                }
+            </div>
+
+            <p class="description @(movie.Description is null ? "muted" : "")">
+                @(movie.Description ?? "Няма описание.")
+            </p>
+
+            <dl class="extra">
+                <dt>Езици</dt>
+                <dd>@string.Join(", ", movie.Languages)</dd>
+            </dl>
+        </div>
+    </article>
+
+    @* ===== Лично: моята оценка и списък ===== *@
+    <section class="mine card" aria-labelledby="mine-title">
+        <AuthorizeView>
+            <Authorized>
+                <h2 id="mine-title">За вас</h2>
+                <div class="mine-grid">
+                    <div>
+                        <span class="label">Вашата оценка</span>
+                        @if (movie.MyRating is int myRating)
+                        {
+                            <span class="stars" aria-label="@($"{myRating} от 5")">
+                                <span aria-hidden="true">@(new string('★', myRating))<span class="off">@(new string('★', 5 - myRating))</span></span>
+                            </span>
+                        }
+                        else
+                        {
+                            <span class="muted">Не сте оценили филма</span>
+                        }
+                    </div>
+                    <div>
+                        <span class="label">Списък</span>
+                        <span>@ListText(movie)</span>
+                    </div>
+                </div>
+            </Authorized>
+            <NotAuthorized>
+                <h2 id="mine-title">Гледали ли сте го?</h2>
+                <p class="muted">Влезте, за да оценявате, да пишете ревюта и да добавяте филма в списъците си.</p>
+                <div class="actions">
+                    <a class="btn btn-primary" href="@LoginUrl">Вход</a>
+                    <a class="btn btn-outline" href="Account/Register">Регистрация</a>
+                </div>
+            </NotAuthorized>
+        </AuthorizeView>
+    </section>
+
+    @* ===== Ревюта ===== *@
+    <section class="reviews" aria-labelledby="reviews-title">
+        <h2 id="reviews-title">Ревюта <span class="count">@movie.Reviews.Count</span></h2>
+
+        @if (movie.Reviews.Count == 0)
+        {
+            <p class="muted">Още няма ревюта за този филм.</p>
+        }
+        else
+        {
+            foreach (var review in movie.Reviews)
+            {
+                <article class="review card @(review.IsMine ? "is-mine" : "")">
+                    <header>
+                        <span class="avatar" aria-hidden="true">@AvatarLetter(review.AuthorName)</span>
+                        <div>
+                            <strong>@review.AuthorName</strong>
+                            @if (review.IsMine)
+                            {
+                                <span class="badge">Вашето ревю</span>
+                            }
+                            <span class="date muted">
+                                @review.CreatedAt.ToString("d MMMM yyyy", Bg)
+                                @if (review.UpdatedAt is not null)
+                                {
+                                    <span> · редактирано</span>
+                                }
+                            </span>
+                        </div>
+                    </header>
+                    @* Текстът се показва както е написан, с новите редове. Blazor го пази от опасен HTML. *@
+                    <p class="text">@review.Content</p>
+                </article>
+            }
+        }
+    </section>
+}
+
+@code {
+    /// <summary>Номерът на филма от адреса, напр. 5 за /movies/5.</summary>
+    [Parameter] public int Id { get; set; }
+
+    private static readonly CultureInfo Bg = CultureInfo.GetCultureInfo("bg-BG");
+
+    private Result<MovieDetailsViewModel>? result;
+    private CancellationTokenSource? loadCts;
+
+    // Вика се при отваряне и при смяна на филма (напр. от /movies/1 към /movies/2).
+    protected override async Task OnParametersSetAsync()
+    {
+        loadCts?.Cancel();
+        loadCts = new CancellationTokenSource();
+
+        try
+        {
+            result = await MovieService.GetMovieAsync(Id, loadCts.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            // По-нова заявка вече е тръгнала.
+        }
+    }
+
+    // След вход потребителят се връща точно на този филм.
+    private string LoginUrl => $"Account/Login?ReturnUrl={Uri.EscapeDataString($"/movies/{Id}")}";
+
+    private static string FormatDuration(int minutes) =>
+        minutes >= 60 ? $"{minutes / 60} ч {minutes % 60} мин" : $"{minutes} мин";
+
+    private static string ListText(MovieDetailsViewModel movie) => movie.MyListType switch
+    {
+        ListType.WantToWatch => "Искам да гледам",
+        ListType.Watched when movie.MyWatchedAt is DateOnly date => $"Гледан на {date.ToString("d MMMM yyyy", Bg)}",
+        ListType.Watched => "Гледан",
+        _ => "Не е в списъците ви"
+    };
+
+    private static string AvatarLetter(string name) =>
+        string.IsNullOrWhiteSpace(name) ? "?" : char.ToUpper(name.Trim()[0]).ToString();
+
+    private static string Initials(string title) =>
+        string.Concat(title
+            .Split(' ', StringSplitOptions.RemoveEmptyEntries)
+            .Where(word => char.IsLetter(word[0]))
+            .Take(2)
+            .Select(word => char.ToUpper(word[0])));
+
+    // Същите цветове като в картите на каталога.
+    private static readonly string[] Gradients =
+    [
+        "#2f5f9a, #152a45", "#9a6a2f, #45301a", "#5b3a9a, #291a45", "#9a3a62, #451a2c",
+        "#2f9a83, #15453b", "#9a3a3a, #451a1a", "#3a7d9a, #1a3845", "#6f9a2f, #31451a"
+    ];
+
+    private static string PosterBackground(MovieDetailsViewModel movie) =>
+        $"background: linear-gradient(160deg, {Gradients[movie.Id % Gradients.Length]});";
+
+    public void Dispose()
+    {
+        loadCts?.Cancel();
+        loadCts?.Dispose();
+    }
+}

@@ -1,0 +1,285 @@
+.back {
+    display: inline-block;
+    margin-bottom: 1.25rem;
+    color: var(--text-muted);
+    text-decoration: none;
+    font-weight: 600;
+}
+
+    .back:hover {
+        color: var(--accent);
+    }
+
+/* ===== Основни данни: постер вляво, информация вдясно ===== */
+.details {
+    display: grid;
+    grid-template-columns: minmax(180px, 280px) 1fr;
+    gap: 2rem;
+    align-items: start;
+    margin-bottom: 2rem;
+}
+
+.poster {
+    position: relative;
+    aspect-ratio: 2 / 3;
+    border-radius: var(--radius);
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: var(--shadow);
+    border: 1px solid var(--border);
+}
+
+    .poster img {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+
+.initials {
+    font-size: 4rem;
+    font-weight: 800;
+    color: rgba(255, 255, 255, 0.88);
+}
+
+.info h1 {
+    font-size: clamp(1.8rem, 1.2rem + 2vw, 2.8rem);
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    margin-bottom: 0.5rem;
+}
+
+/* „2014 · 2 ч 49 мин · IMDb ↗“ */
+.facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1rem;
+    color: var(--text-muted);
+    margin: 0 0 1rem;
+}
+
+    /* Точка между данните. inline-block, за да не се подчертава заедно с връзката. */
+    .facts > * + *::before {
+        content: "·";
+        display: inline-block;
+        margin-right: 1rem;
+        color: var(--text-muted);
+        text-decoration: none;
+    }
+
+.genres {
+    list-style: none;
+    padding: 0;
+    margin: 0 0 1.5rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+}
+
+    .genres li {
+        padding: 0.3rem 0.85rem;
+        border-radius: 999px;
+        font-size: 0.85rem;
+        font-weight: 600;
+        color: var(--accent);
+        background: rgba(46, 230, 182, 0.1);
+        border: 1px solid rgba(46, 230, 182, 0.3);
+    }
+
+/* Голямото кръгче със средната оценка. */
+.rating {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+}
+
+    .rating > div {
+        display: flex;
+        flex-direction: column;
+    }
+
+.big-score {
+    flex: none;
+    width: 4rem;
+    height: 4rem;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font-size: 1.3rem;
+    font-weight: 800;
+    background: #0b1421;
+    box-shadow: 0 0 0 4px var(--rating), 0 8px 20px rgba(0, 0, 0, 0.4);
+}
+
+    .big-score.none {
+        color: var(--text-muted);
+        box-shadow: 0 0 0 4px #5b6b7d;
+    }
+
+.description {
+    font-size: 1.05rem;
+    max-width: 65ch;
+    margin: 0 0 1.25rem;
+}
+
+.extra {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 0.25rem 1rem;
+    margin: 0;
+}
+
+    .extra dt {
+        color: var(--text-muted);
+        font-weight: 600;
+    }
+
+    .extra dd {
+        margin: 0;
+    }
+
+/* ===== Лично ===== */
+.mine {
+    margin-bottom: 2rem;
+}
+
+    .mine h2 {
+        font-size: 1.15rem;
+    }
+
+.mine-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem 3rem;
+}
+
+    .mine-grid > div {
+        display: flex;
+        flex-direction: column;
+        gap: 0.2rem;
+    }
+
+.label {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--text-muted);
+}
+
+.stars {
+    font-size: 1.35rem;
+    letter-spacing: 0.1em;
+    color: var(--rating);
+}
+
+    .stars .off {
+        color: #3a4a5c;
+    }
+
+.actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+/* ===== Ревюта ===== */
+.reviews h2 {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.count {
+    font-size: 0.85rem;
+    font-weight: 700;
+    padding: 0.1rem 0.6rem;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.08);
+    color: var(--text-muted);
+}
+
+.review {
+    margin-bottom: 0.75rem;
+    padding: 1.1rem 1.25rem;
+}
+
+    .review.is-mine {
+        border-color: rgba(46, 230, 182, 0.45);
+    }
+
+    .review header {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        margin-bottom: 0.6rem;
+    }
+
+        .review header > div {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 0.25rem 0.6rem;
+        }
+
+.avatar {
+    flex: none;
+    width: 2.4rem;
+    height: 2.4rem;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font-weight: 700;
+    background: var(--gradient);
+    color: var(--accent-text);
+}
+
+.badge {
+    font-size: 0.72rem;
+    font-weight: 700;
+    padding: 0.1rem 0.55rem;
+    border-radius: 999px;
+    color: var(--accent);
+    background: rgba(46, 230, 182, 0.12);
+}
+
+.date {
+    font-size: 0.85rem;
+}
+
+/* Пази новите редове, които потребителят е написал. */
+.text {
+    white-space: pre-line;
+    margin: 0;
+}
+
+/* ===== Не е намерен ===== */
+.not-found {
+    text-align: center;
+    padding: 3rem 1.5rem;
+}
+
+    .not-found .icon {
+        font-size: 2.5rem;
+        margin: 0;
+    }
+
+/* ===== Телефон: постерът отгоре, по-малък ===== */
+@media (max-width: 640px) {
+    .details {
+        grid-template-columns: 1fr;
+        gap: 1.25rem;
+    }
+
+    .poster {
+        width: 55%;
+        max-width: 220px;
+        margin: 0 auto;
+    }
+
+    .initials {
+        font-size: 3rem;
+    }
+}

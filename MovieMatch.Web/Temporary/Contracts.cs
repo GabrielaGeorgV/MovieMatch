@@ -42,6 +42,44 @@ public sealed record MovieCardViewModel(
     string? PosterUrl,
     double? AverageRating); // null = още няма оценки
 
+/// <summary>В кой личен списък е филмът.</summary>
+public enum ListType
+{
+    WantToWatch, // „Искам да гледам“
+    Watched      // „Гледани“
+}
+
+/// <summary>Едно ревю под филма.</summary>
+public sealed record ReviewViewModel(
+    int Id,
+    string AuthorName,
+    DateTime CreatedAt,
+    DateTime? UpdatedAt,   // null = не е редактирано
+    string Content,
+    bool IsMine);          // true = ревюто е на влезлия потребител
+
+/// <summary>
+/// Всичко за страницата на един филм. Полетата НЕ СА ОПИСАНИ в архитектурата (въпрос 4 в M2-01),
+/// затова това е нашето предложение към Член 1.
+/// </summary>
+public sealed record MovieDetailsViewModel(
+    int Id,
+    string Title,
+    int ReleaseYear,
+    int Duration,
+    string? Description,
+    string? PosterUrl,
+    string? ImdbId,
+    IReadOnlyList<string> Genres,
+    IReadOnlyList<string> Languages,
+    double? AverageRating,
+    int RatingCount,
+    IReadOnlyList<ReviewViewModel> Reviews,
+    // Само за влязъл потребител. За гост са null.
+    int? MyRating,
+    ListType? MyListType,
+    DateOnly? MyWatchedAt);
+
 /// <summary>Елемент от падащо меню (жанр или език).</summary>
 public sealed record LookupItem(int Id, string Name);
 
@@ -73,12 +111,18 @@ public sealed class Result<T>
 
     public static Result<T> Validation(string message, Dictionary<string, string> fieldErrors) =>
         new() { Code = ResultCode.ValidationError, Message = message, FieldErrors = fieldErrors };
+
+    public static Result<T> NotFound(string message) =>
+        new() { Code = ResultCode.NotFound, Message = message };
 }
 
 /// <summary>Каталог на филми (част от IMovieService в архитектурата).</summary>
 public interface IMovieService
 {
     Task<Result<PagedResult<MovieCardViewModel>>> GetMoviesAsync(MovieSearchQuery query, CancellationToken ct = default);
+
+    /// <summary>Един филм по номер. Ако го няма, връща ResultCode.NotFound.</summary>
+    Task<Result<MovieDetailsViewModel>> GetMovieAsync(int movieId, CancellationToken ct = default);
 }
 
 /// <summary>
