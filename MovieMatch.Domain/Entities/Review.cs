@@ -12,7 +12,7 @@ public class Review
 
     public string Text { get; set; } = string.Empty;
 
-    public DateTimeOffset CreatedAtUtc { get; set; } = DateTimeOffset.UtcNow;
+    public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
 
-    public DateTimeOffset? UpdatedAtUtc { get; set; }
+    public DateTime? UpdatedAtUtc { get; set; }
 }

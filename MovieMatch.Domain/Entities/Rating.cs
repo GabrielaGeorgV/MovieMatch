@@ -12,8 +12,8 @@ public class Rating
 
     public int Value { get; set; }
 
-    public DateTimeOffset CreatedAtUtc { get; set; } = DateTimeOffset.UtcNow;
+    public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
 
-    public DateTimeOffset? UpdatedAtUtc { get; set; }
+    public DateTime? UpdatedAtUtc { get; set; }
 }
 
