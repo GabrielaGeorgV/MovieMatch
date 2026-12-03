@@ -1,8 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Text;
-
-namespace MovieMatch.Domain.Entities;
+﻿namespace MovieMatch.Domain.Entities;
 
 public enum ListType
 {
