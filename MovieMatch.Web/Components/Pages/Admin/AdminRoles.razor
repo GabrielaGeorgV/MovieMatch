@@ -1,0 +1,137 @@
+@page "/admin/roles"
+@* TODO (M2-09): когато Член 5 добави ролите, смени на [Authorize(Roles = "Admin")]. *@
+@attribute [Authorize]
+@using Microsoft.AspNetCore.Authorization
+@using MovieMatch.Web.Components.Shared
+@using MovieMatch.Web.Temporary
+@inject IAccountService AccountService
+
+<PageTitle>Роли – Администрация – MovieMatch</PageTitle>
+
+<h1>Администрация</h1>
+<AdminNav />
+
+<p class="intro muted">
+    Администраторите управляват филмите, жанровете, импорта и ролите.
+    Последният администратор не може да загуби ролята си.
+</p>
+
+<ResultMessage Text="@message" IsError="@messageIsError" />
+
+@if (users is null)
+{
+    <p class="muted">Зареждане…</p>
+}
+else
+{
+    <div class="card table-card">
+        <table class="admin-table">
+            <thead>
+                <tr>
+                    <th scope="col">Имейл</th>
+                    <th scope="col">Роля</th>
+                    <th scope="col" class="actions"><span class="visually-hidden">Действия</span></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var user in users)
+                {
+                    <tr @key="user.Id">
+                        <td data-label="Имейл">
+                            <span class="email">@user.Email</span>
+                            @if (user.IsMe)
+                            {
+                                <span class="badge-pill accent">Вие</span>
+                            }
+                        </td>
+                        <td data-label="Роля">
+                            @if (user.IsAdmin)
+                            {
+                                <span class="badge-pill gold">🛡️ Администратор</span>
+                            }
+                            else
+                            {
+                                <span class="badge-pill">Потребител</span>
+                            }
+                        </td>
+                        <td class="actions">
+                            @if (user.IsAdmin)
+                            {
+                                <button type="button" class="link-btn danger" disabled="@busy" @onclick="() => ChangeAsync(user, grant: false)">
+                                    Отнеми администратор
+                                </button>
+                            }
+                            else
+                            {
+                                <button type="button" class="btn btn-outline btn-sm" disabled="@busy" @onclick="() => ChangeAsync(user, grant: true)">
+                                    Направи администратор
+                                </button>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+    <p class="note muted">
+        Временно: кой е администратор се помни само докато сайтът работи. Първият, който отвори тази страница, става администратор.
+    </p>
+}
+
+@code {
+    private IReadOnlyList<UserViewModel>? users;
+    private bool busy;
+    private string? message;
+    private bool messageIsError;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        var loaded = await AccountService.GetUsersAsync();
+        if (loaded.IsSuccess)
+        {
+            users = loaded.Value;
+        }
+        else
+        {
+            message = loaded.Message ?? "Потребителите не можаха да се заредят.";
+            messageIsError = true;
+        }
+    }
+
+    private async Task ChangeAsync(UserViewModel user, bool grant)
+    {
+        if (busy) return;
+        busy = true;
+        message = null;
+        try
+        {
+            var changed = await AccountService.ChangeAdminRoleAsync(user.Id, grant);
+            if (changed.IsSuccess)
+            {
+                message = grant
+                    ? $"{user.Email} вече е администратор."
+                    : $"{user.Email} вече не е администратор.";
+                messageIsError = false;
+                await LoadAsync();
+            }
+            else
+            {
+                // Напр. „Това е последният администратор и не може да загуби ролята си.“
+                message = changed.Message ?? "Ролята не можа да се промени.";
+                messageIsError = true;
+            }
+        }
+        catch (Exception)
+        {
+            message = "Нещо се обърка. Опитайте отново.";
+            messageIsError = true;
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+}

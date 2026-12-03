@@ -1,0 +1,207 @@
+@page "/admin/movies"
+@* TODO (M2-09): когато Член 5 добави ролите, смени на [Authorize(Roles = "Admin")]. *@
+@attribute [Authorize]
+@using Microsoft.AspNetCore.Authorization
+@using MovieMatch.Web.Components.Shared
+@using MovieMatch.Web.Temporary
+@implements IDisposable
+@inject IMovieService MovieService
+@inject NavigationManager Navigation
+
+<PageTitle>Филми – Администрация – MovieMatch</PageTitle>
+
+<h1>Администрация</h1>
+<AdminNav />
+
+<div class="toolbar">
+    <form class="search" role="search" @onsubmit="ApplySearch">
+        <label for="admin-search" class="visually-hidden">Търси филм по заглавие</label>
+        <input id="admin-search" type="search" class="form-control" placeholder="Търси по заглавие…"
+               @bind="searchText" @bind:event="oninput" />
+        <button type="submit" class="btn btn-outline">Търси</button>
+    </form>
+    <a class="btn btn-primary" href="admin/movies/new">＋ Нов филм</a>
+</div>
+
+<ResultMessage Text="@message" IsError="@messageIsError" />
+
+@if (result is null)
+{
+    <p class="muted">Зареждане…</p>
+}
+else if (!result.IsSuccess || result.Value is null)
+{
+    <div class="alert alert-danger" role="alert">@(result.Message ?? "Филмите не можаха да се заредят.")</div>
+}
+else if (result.Value.Items.Count == 0)
+{
+    <div class="card empty">
+        <p class="muted">@EmptyText</p>
+        @if (!string.IsNullOrWhiteSpace(Q))
+        {
+            <a href="admin/movies">Покажи всички</a>
+        }
+    </div>
+}
+else
+{
+    var paged = result.Value;
+
+    <p class="status muted">@paged.TotalCount филма · страница @paged.Page от @TotalPages(paged)</p>
+
+    <div class="card table-card">
+        <table class="admin-table">
+            <thead>
+                <tr>
+                    <th scope="col">Заглавие</th>
+                    <th scope="col">Година</th>
+                    <th scope="col">Минути</th>
+                    <th scope="col">Жанрове</th>
+                    <th scope="col">Оценка</th>
+                    <th scope="col" class="actions"><span class="visually-hidden">Действия</span></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var movie in paged.Items)
+                {
+                    <tr @key="movie.Id" class="@(confirmDeleteId == movie.Id ? "confirming" : "")">
+                        <td data-label="Заглавие"><a href="@($"movies/{movie.Id}")">@movie.Title</a></td>
+                        <td data-label="Година">@movie.ReleaseYear</td>
+                        <td data-label="Минути">@movie.Duration</td>
+                        <td data-label="Жанрове">@string.Join(", ", movie.Genres)</td>
+                        <td data-label="Оценка">@(movie.AverageRating?.ToString("0.0") ?? "—")</td>
+                        <td class="actions">
+                            @if (confirmDeleteId == movie.Id)
+                            {
+                                <span class="confirm-text">Изтриване?</span>
+                                <button type="button" class="btn btn-danger btn-sm" disabled="@busy" @onclick="() => DeleteAsync(movie)">Да, изтрий</button>
+                                <button type="button" class="link-btn" disabled="@busy" @onclick="() => confirmDeleteId = null">Отказ</button>
+                            }
+                            else
+                            {
+                                <a class="link-btn" href="@($"admin/movies/{movie.Id}/edit")">Редактирай</a>
+                                <button type="button" class="link-btn danger" disabled="@busy" @onclick="() => AskDelete(movie)">Изтрий</button>
+                            }
+                        </td>
+                    </tr>
+                    if (confirmDeleteId == movie.Id)
+                    {
+                        <tr class="confirm-row">
+                            <td colspan="6">
+                                ⚠ „@movie.Title“ ще бъде изтрит заедно с всичките си оценки, ревюта и записи в списъци.
+                                Това не може да се върне.
+                            </td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+
+    <Pager Page="paged.Page" TotalPages="TotalPages(paged)" PageUrl="@(p => PageUrl(p))" />
+}
+
+@code {
+    [SupplyParameterFromQuery(Name = "q")] public string? Q { get; set; }
+    [SupplyParameterFromQuery(Name = "page")] public int? PageNumber { get; set; }
+
+    private Result<PagedResult<MovieCardViewModel>>? result;
+    private CancellationTokenSource? loadCts;
+    private string? searchText;
+    private int? confirmDeleteId;
+    private bool busy;
+    private string? message;
+    private bool messageIsError;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        searchText = Q;
+        confirmDeleteId = null;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        loadCts?.Cancel();
+        loadCts = new CancellationTokenSource();
+
+        try
+        {
+            result = await MovieService.GetMoviesAsync(new MovieSearchQuery
+            {
+                Title = Q,
+                Page = PageNumber is > 0 ? PageNumber.Value : 1
+            }, loadCts.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            // По-нова заявка вече е тръгнала.
+        }
+    }
+
+    private void ApplySearch()
+    {
+        message = null;
+        Navigation.NavigateTo(Navigation.GetUriWithQueryParameters(new Dictionary<string, object?>
+        {
+            ["q"] = string.IsNullOrWhiteSpace(searchText) ? null : searchText.Trim(),
+            ["page"] = null
+        }));
+    }
+
+    private void AskDelete(MovieCardViewModel movie)
+    {
+        message = null;
+        confirmDeleteId = movie.Id;
+    }
+
+    private async Task DeleteAsync(MovieCardViewModel movie)
+    {
+        if (busy) return;
+        busy = true;
+        try
+        {
+            var deleted = await MovieService.DeleteAsync(movie.Id);
+            if (deleted.IsSuccess)
+            {
+                message = $"„{movie.Title}“ е изтрит.";
+                messageIsError = false;
+                confirmDeleteId = null;
+                await LoadAsync();
+            }
+            else
+            {
+                message = deleted.Message ?? "Филмът не можа да се изтрие.";
+                messageIsError = true;
+            }
+        }
+        catch (Exception)
+        {
+            message = "Нещо се обърка. Опитайте отново.";
+            messageIsError = true;
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private string PageUrl(int page)
+    {
+        int? value = page == 1 ? null : page;
+        return Navigation.GetUriWithQueryParameter("page", value);
+    }
+
+    private string EmptyText => string.IsNullOrWhiteSpace(Q)
+        ? "Няма филми в каталога."
+        : $"Няма филми със „{Q}“ в заглавието.";
+
+    private static int TotalPages(PagedResult<MovieCardViewModel> paged) =>
+        (int)Math.Ceiling(paged.TotalCount / (double)paged.PageSize);
+
+    public void Dispose()
+    {
+        loadCts?.Cancel();
+        loadCts?.Dispose();
+    }
+}

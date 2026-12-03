@@ -1,0 +1,55 @@
+.tiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 1rem;
+    margin-bottom: 1.25rem;
+}
+
+.tile {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    color: var(--text);
+    text-decoration: none;
+    transition: transform 0.2s ease, border-color 0.2s ease;
+}
+
+    .tile:hover {
+        transform: translateY(-4px);
+        border-color: rgba(46, 230, 182, 0.45);
+    }
+
+.tile-icon {
+    font-size: 1.6rem;
+    margin-bottom: 0.4rem;
+}
+
+.tile-number {
+    font-size: 2rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    line-height: 1.1;
+}
+
+.tile-label {
+    color: var(--text-muted);
+}
+
+.tile-link {
+    margin-top: 0.75rem;
+    font-weight: 600;
+    font-size: 0.9rem;
+    color: var(--accent);
+}
+
+.quick {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+    .quick h2 {
+        font-size: 1.05rem;
+        margin: 0 1rem 0 0;
+    }

@@ -1,0 +1,43 @@
+.add {
+    margin-bottom: 1rem;
+    max-width: 560px;
+}
+
+.add-row {
+    display: flex;
+    gap: 0.5rem;
+}
+
+.table-card {
+    padding: 0.25rem 0.75rem;
+    max-width: 760px;
+}
+
+.rename {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+    .rename .form-control {
+        flex: 1 1 12rem;
+        min-height: 2.4rem;
+        padding: 0.4rem 0.75rem;
+    }
+
+.confirm-row td {
+    color: var(--danger);
+    font-size: 0.88rem;
+    background: rgba(255, 122, 112, 0.06);
+}
+
+.confirm-text {
+    font-weight: 600;
+    margin-right: 0.4rem;
+}
+
+.btn-sm {
+    padding: 0.3rem 0.8rem;
+    font-size: 0.85rem;
+}

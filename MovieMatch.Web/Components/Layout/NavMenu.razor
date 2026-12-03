@@ -25,9 +25,12 @@
                 </Authorized>
             </AuthorizeView>
 
-            @* Само за администратори. Ще се появи, когато Член 5 добави ролите. *@
-            <AuthorizeView Roles="Admin">
-                <NavLink href="admin">Администрация</NavLink>
+            @* ВРЕМЕННО: всеки влязъл вижда „Администрация“, защото ролите още ги няма.
+               TODO (M2-09): когато Член 5 добави ролите, върни <AuthorizeView Roles="Admin"> тук. *@
+            <AuthorizeView>
+                <Authorized>
+                    <NavLink href="admin">Администрация</NavLink>
+                </Authorized>
             </AuthorizeView>
 
             <div class="account">

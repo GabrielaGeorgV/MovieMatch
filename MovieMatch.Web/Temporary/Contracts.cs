@@ -138,6 +138,12 @@ public sealed class Result<T>
     public static Result<T> NotFound(string message) =>
         new() { Code = ResultCode.NotFound, Message = message };
 
+    public static Result<T> Forbidden(string message) =>
+        new() { Code = ResultCode.Forbidden, Message = message };
+
+    public static Result<T> Conflict(string message) =>
+        new() { Code = ResultCode.Conflict, Message = message };
+
     public static Result<T> Unauthenticated() =>
         new() { Code = ResultCode.Unauthenticated, Message = "Трябва да влезете в профила си." };
 
@@ -153,6 +159,59 @@ public interface IMovieService
 
     /// <summary>Един филм по номер. Ако го няма, връща ResultCode.NotFound.</summary>
     Task<Result<MovieDetailsViewModel>> GetMovieAsync(int movieId, CancellationToken ct = default);
+
+    // ----- Само администратор (FR-40, FR-44) -----
+
+    Task<Result<MovieDetailsViewModel>> CreateAsync(CreateMovieDto dto, CancellationToken ct = default);
+
+    Task<Result<MovieDetailsViewModel>> UpdateAsync(int id, UpdateMovieDto dto, CancellationToken ct = default);
+
+    /// <summary>Изтрива филма заедно с оценките, ревютата и записите в списъци.</summary>
+    Task<Result<bool>> DeleteAsync(int id, CancellationToken ct = default);
+}
+
+/// <summary>Данни за нов филм (т. 4.2.1).</summary>
+public sealed record CreateMovieDto(
+    string Title,
+    int ReleaseYear,
+    int Duration,
+    string? Description,
+    string? PosterUrl,
+    IReadOnlyList<int> GenreIds,
+    IReadOnlyList<int> LanguageIds);
+
+/// <summary>Данни за редакция на филм. IMDb ID не се променя (т. 4.2.1).</summary>
+public sealed record UpdateMovieDto(
+    string Title,
+    int ReleaseYear,
+    int Duration,
+    string? Description,
+    string? PosterUrl,
+    IReadOnlyList<int> GenreIds,
+    IReadOnlyList<int> LanguageIds);
+
+/// <summary>Жанр в администрацията. MovieCount е наше предложение — за предупреждение при изтриване.</summary>
+public sealed record GenreViewModel(int Id, string Name, int MovieCount);
+
+/// <summary>Жанрове (само администратор). GetAllAsync ЛИПСВА в архитектурата (въпрос 1 в M2-01).</summary>
+public interface IGenreService
+{
+    Task<Result<IReadOnlyList<GenreViewModel>>> GetAllAsync(CancellationToken ct = default);
+    Task<Result<GenreViewModel>> CreateAsync(string name, CancellationToken ct = default);
+    Task<Result<GenreViewModel>> UpdateAsync(int id, string name, CancellationToken ct = default);
+    Task<Result<bool>> DeleteAsync(int id, CancellationToken ct = default);
+}
+
+/// <summary>Потребител в страницата с роли.</summary>
+public sealed record UserViewModel(string Id, string Email, bool IsAdmin, bool IsMe);
+
+/// <summary>Роли (FR-03). GetUsersAsync ЛИПСВА в архитектурата (въпрос 8 в M2-01).</summary>
+public interface IAccountService
+{
+    Task<Result<IReadOnlyList<UserViewModel>>> GetUsersAsync(CancellationToken ct = default);
+
+    /// <summary>Дава (grant = true) или отнема администраторска роля. Последният администратор я запазва.</summary>
+    Task<Result<bool>> ChangeAdminRoleAsync(string targetUserId, bool grant, CancellationToken ct = default);
 }
 
 /// <summary>Оценки 1–5 (FR-20, FR-23). Само за влязъл потребител.</summary>

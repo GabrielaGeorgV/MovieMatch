@@ -1,4 +1,5 @@
 // ВРЕМЕННИ измислени данни, само за да работят страниците, докато няма база.
+// Това е НАЧАЛНОТО състояние. Докато сайтът работи, филмите и жанровете се пазят и променят в SampleStore.
 // Заглавията, годините и продължителностите са на истински филми, но ОЦЕНКИТЕ СА ИЗМИСЛЕНИ.
 
 namespace MovieMatch.Web.Temporary;
@@ -10,7 +11,10 @@ internal sealed record SampleMovie(
     int Duration,
     int[] GenreIds,
     int[] LanguageIds,
-    double? AverageRating);
+    double? AverageRating,          // средна от измислените „чужди“ оценки
+    string? Description = null,
+    string? PosterUrl = null,
+    string? ImdbId = null);
 
 internal sealed record SampleReview(
     int Id,

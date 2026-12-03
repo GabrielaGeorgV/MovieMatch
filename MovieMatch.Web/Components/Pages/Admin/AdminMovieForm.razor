@@ -1,0 +1,272 @@
+@page "/admin/movies/new"
+@page "/admin/movies/{Id:int}/edit"
+@* TODO (M2-09): когато Член 5 добави ролите, смени на [Authorize(Roles = "Admin")]. *@
+@attribute [Authorize]
+@using Microsoft.AspNetCore.Authorization
+@using MovieMatch.Web.Components.Shared
+@using MovieMatch.Web.Temporary
+@inject IMovieService MovieService
+@inject ILookupService LookupService
+@inject NavigationManager Navigation
+
+<PageTitle>@(IsEdit ? "Редакция на филм" : "Нов филм") – Администрация – MovieMatch</PageTitle>
+
+<h1>Администрация</h1>
+<AdminNav />
+
+<a class="back" href="admin/movies">← Към филмите</a>
+
+@if (notFound)
+{
+    <div class="card">
+        <h2>Филмът не е намерен</h2>
+        <p class="muted">Може би е изтрит.</p>
+        <a class="btn btn-primary" href="admin/movies">Към филмите</a>
+    </div>
+}
+else if (loading)
+{
+    <p class="muted">Зареждане…</p>
+}
+else
+{
+    <form class="movie-form card" @onsubmit="SaveAsync" novalidate>
+        <div class="form-head">
+            <h2>@(IsEdit ? "Редакция на филм" : "Нов филм")</h2>
+            @if (IsEdit)
+            {
+                <a href="@($"movies/{Id}")">Виж страницата на филма ↗</a>
+            }
+        </div>
+
+        <ResultMessage Text="@message" IsError="@messageIsError" />
+
+        <div class="grid">
+            @* ===== Заглавие ===== *@
+            <div class="field wide">
+                <label class="form-label" for="title">Заглавие *</label>
+                <input id="title" class="form-control" maxlength="200" @bind="form.Title"
+                       aria-invalid="@Invalid("Title")" aria-describedby="title-error" />
+                <FieldError Text="@ErrorFor("Title")" Id="title-error" />
+            </div>
+
+            @* ===== Година и продължителност ===== *@
+            <div class="field">
+                <label class="form-label" for="year">Година *</label>
+                <input id="year" type="number" class="form-control" min="1888" max="@maxYear" inputmode="numeric"
+                       @bind="form.ReleaseYear" aria-invalid="@Invalid("ReleaseYear")" aria-describedby="year-error" />
+                <FieldError Text="@ErrorFor("ReleaseYear")" Id="year-error" />
+            </div>
+
+            <div class="field">
+                <label class="form-label" for="duration">Продължителност (мин) *</label>
+                <input id="duration" type="number" class="form-control" min="1" max="600" inputmode="numeric"
+                       @bind="form.Duration" aria-invalid="@Invalid("Duration")" aria-describedby="duration-error" />
+                <FieldError Text="@ErrorFor("Duration")" Id="duration-error" />
+            </div>
+
+            @* ===== Жанрове ===== *@
+            <fieldset class="field wide" aria-describedby="genres-error">
+                <legend class="form-label">Жанрове * <span class="hint">(поне един)</span></legend>
+                <div class="chip-options">
+                    @foreach (var genre in genres)
+                    {
+                        <label class="check-chip @(form.GenreIds.Contains(genre.Id) ? "on" : "")">
+                            <input type="checkbox" checked="@form.GenreIds.Contains(genre.Id)"
+                                   @onchange="e => Toggle(form.GenreIds, genre.Id, e)" />
+                            <span>@genre.Name</span>
+                        </label>
+                    }
+                </div>
+                <FieldError Text="@ErrorFor("GenreIds")" Id="genres-error" />
+            </fieldset>
+
+            @* ===== Езици ===== *@
+            <fieldset class="field wide" aria-describedby="languages-error">
+                <legend class="form-label">Езици * <span class="hint">(поне един)</span></legend>
+                <div class="chip-options">
+                    @foreach (var language in languages)
+                    {
+                        <label class="check-chip @(form.LanguageIds.Contains(language.Id) ? "on" : "")">
+                            <input type="checkbox" checked="@form.LanguageIds.Contains(language.Id)"
+                                   @onchange="e => Toggle(form.LanguageIds, language.Id, e)" />
+                            <span>@language.Name</span>
+                        </label>
+                    }
+                </div>
+                <FieldError Text="@ErrorFor("LanguageIds")" Id="languages-error" />
+            </fieldset>
+
+            @* ===== Описание и постер (по желание) ===== *@
+            <div class="field wide">
+                <label class="form-label" for="description">Описание <span class="hint">(по желание)</span></label>
+                <textarea id="description" class="form-control" rows="4" @bind="form.Description"
+                          aria-invalid="@Invalid("Description")" aria-describedby="description-error"></textarea>
+                <FieldError Text="@ErrorFor("Description")" Id="description-error" />
+            </div>
+
+            <div class="field wide">
+                <label class="form-label" for="poster">Адрес на постер <span class="hint">(по желание, https://…)</span></label>
+                <input id="poster" type="url" class="form-control" placeholder="https://…" @bind="form.PosterUrl"
+                       aria-invalid="@Invalid("PosterUrl")" aria-describedby="poster-error" />
+                <FieldError Text="@ErrorFor("PosterUrl")" Id="poster-error" />
+            </div>
+
+            @if (imdbId is not null)
+            {
+                <div class="field">
+                    <span class="form-label">IMDb ID</span>
+                    <span class="readonly">@imdbId <span class="hint">(не се променя)</span></span>
+                </div>
+            }
+        </div>
+
+        <div class="form-actions">
+            <a class="btn btn-outline" href="admin/movies">Отказ</a>
+            <button type="submit" class="btn btn-primary" disabled="@busy">
+                @(busy ? "Записване…" : IsEdit ? "Запази промените" : "Създай филма")
+            </button>
+        </div>
+    </form>
+}
+
+@code {
+    /// <summary>0 при нов филм, иначе номерът от адреса /admin/movies/5/edit.</summary>
+    [Parameter] public int Id { get; set; }
+
+    /// <summary>true, когато идваме тук веднага след създаване на филм.</summary>
+    [SupplyParameterFromQuery(Name = "created")] public bool? Created { get; set; }
+
+    private sealed class MovieForm
+    {
+        public string Title { get; set; } = "";
+        public int? ReleaseYear { get; set; }
+        public int? Duration { get; set; }
+        public string? Description { get; set; }
+        public string? PosterUrl { get; set; }
+        public HashSet<int> GenreIds { get; } = new();
+        public HashSet<int> LanguageIds { get; } = new();
+    }
+
+    private MovieForm form = new();
+    private IReadOnlyList<LookupItem> genres = [];
+    private IReadOnlyList<LookupItem> languages = [];
+    private IReadOnlyDictionary<string, string> errors = new Dictionary<string, string>();
+    private string? imdbId;
+    private readonly int maxYear = DateTime.Today.Year + 2;
+
+    private bool loading = true;
+    private bool notFound;
+    private bool busy;
+    private string? message;
+    private bool messageIsError;
+
+    private bool IsEdit => Id > 0;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        loading = true;
+        notFound = false;
+        errors = new Dictionary<string, string>();
+        message = Created == true ? "Филмът е създаден. Можете да продължите с редакцията." : null;
+        messageIsError = false;
+
+        genres = await LookupService.GetGenresAsync();
+        languages = await LookupService.GetLanguagesAsync();
+
+        form = new MovieForm();
+        imdbId = null;
+
+        if (IsEdit)
+        {
+            var existing = await MovieService.GetMovieAsync(Id);
+            if (!existing.IsSuccess || existing.Value is null)
+            {
+                notFound = true;
+            }
+            else
+            {
+                var movie = existing.Value;
+                form.Title = movie.Title;
+                form.ReleaseYear = movie.ReleaseYear;
+                form.Duration = movie.Duration;
+                form.Description = movie.Description;
+                form.PosterUrl = movie.PosterUrl;
+                imdbId = movie.ImdbId;
+
+                // MovieDetailsViewModel дава имена, а формата иска номера. Затова ги търсим по име.
+                // (С истинските договори е добре MovieDetailsViewModel да има и GenreIds/LanguageIds.)
+                foreach (var name in movie.Genres)
+                    if (genres.FirstOrDefault(g => g.Name == name) is { } genre) form.GenreIds.Add(genre.Id);
+                foreach (var name in movie.Languages)
+                    if (languages.FirstOrDefault(l => l.Name == name) is { } language) form.LanguageIds.Add(language.Id);
+            }
+        }
+
+        loading = false;
+    }
+
+    private void Toggle(HashSet<int> set, int id, ChangeEventArgs e)
+    {
+        if (e.Value is true) set.Add(id);
+        else set.Remove(id);
+    }
+
+    private async Task SaveAsync()
+    {
+        if (busy) return;
+        busy = true;
+        message = null;
+        errors = new Dictionary<string, string>();
+
+        try
+        {
+            // Празните числа пращаме като 0 — услугата ще върне разбираема грешка за полето.
+            int year = form.ReleaseYear ?? 0;
+            int duration = form.Duration ?? 0;
+            var genreIds = form.GenreIds.ToList();
+            var languageIds = form.LanguageIds.ToList();
+
+            var saved = IsEdit
+                ? await MovieService.UpdateAsync(Id, new UpdateMovieDto(
+                    form.Title, year, duration, form.Description, form.PosterUrl, genreIds, languageIds))
+                : await MovieService.CreateAsync(new CreateMovieDto(
+                    form.Title, year, duration, form.Description, form.PosterUrl, genreIds, languageIds));
+
+            if (saved.IsSuccess && saved.Value is not null)
+            {
+                if (IsEdit)
+                {
+                    message = "Промените са запазени.";
+                    messageIsError = false;
+                }
+                else
+                {
+                    // Нов филм: отиваме на редакцията му, за да има собствен адрес.
+                    Navigation.NavigateTo($"admin/movies/{saved.Value.Id}/edit?created=true");
+                }
+            }
+            else
+            {
+                errors = saved.FieldErrors;
+                message = saved.FieldErrors.Count > 0
+                    ? "Проверете отбелязаните полета."
+                    : saved.Message ?? "Филмът не можа да се запази.";
+                messageIsError = true;
+            }
+        }
+        catch (Exception)
+        {
+            message = "Нещо се обърка. Опитайте отново.";
+            messageIsError = true;
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private string? ErrorFor(string field) => errors.GetValueOrDefault(field);
+
+    private string? Invalid(string field) => errors.ContainsKey(field) ? "true" : null;
+}

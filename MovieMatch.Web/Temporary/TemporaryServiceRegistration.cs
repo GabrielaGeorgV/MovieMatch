@@ -19,6 +19,9 @@ public static class TemporaryServiceRegistration
         services.AddScoped<IListService>(sp => sp.GetRequiredService<SampleMovieService>());
         services.AddScoped<IPreferenceService>(sp => sp.GetRequiredService<SampleMovieService>());
         services.AddScoped<IRecommendationService>(sp => sp.GetRequiredService<SampleMovieService>());
+        services.AddScoped<IGenreService>(sp => sp.GetRequiredService<SampleMovieService>());
+
+        services.AddScoped<IAccountService, SampleAccountService>();
         return services;
     }
 }

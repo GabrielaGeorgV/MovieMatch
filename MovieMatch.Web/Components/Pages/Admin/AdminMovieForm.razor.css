@@ -1,0 +1,75 @@
+.back {
+    display: inline-block;
+    margin-bottom: 1rem;
+    color: var(--text-muted);
+    text-decoration: none;
+    font-weight: 600;
+}
+
+    .back:hover {
+        color: var(--accent);
+    }
+
+.movie-form {
+    max-width: 860px;
+}
+
+.form-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+    margin-bottom: 1rem;
+}
+
+    .form-head h2 {
+        margin: 0;
+    }
+
+/* Две колони: широките полета заемат целия ред. На телефон — една колона. */
+.grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.1rem 1.25rem;
+}
+
+.field {
+    min-width: 0;
+}
+
+    .field.wide {
+        grid-column: 1 / -1;
+    }
+
+fieldset.field {
+    border: none;
+    margin: 0;
+    padding: 0;
+}
+
+.hint {
+    font-weight: 400;
+    color: var(--text-muted);
+}
+
+.readonly {
+    display: block;
+    padding: 0.6rem 0;
+    font-family: ui-monospace, Consolas, monospace;
+}
+
+.form-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    margin-top: 1.5rem;
+    padding-top: 1.25rem;
+    border-top: 1px solid var(--border);
+}
+
+@media (max-width: 640px) {
+    .grid {
+        grid-template-columns: 1fr;
+    }
+}

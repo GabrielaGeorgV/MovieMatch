@@ -1,0 +1,18 @@
+@* Горната част на всяка административна страница: предупреждение и раздели. *@
+<div class="admin-head">
+    <div class="temp-warning" role="note">
+        <span aria-hidden="true">⚠</span>
+        <span>
+            <strong>Временно:</strong> всеки влязъл потребител вижда администрацията, защото ролите още не са готови (Член 5).
+            Промените се пазят само докато сайтът работи.
+        </span>
+    </div>
+
+    <nav class="admin-tabs" aria-label="Администрация">
+        <NavLink href="admin" Match="NavLinkMatch.All">Табло</NavLink>
+        <NavLink href="admin/movies">Филми</NavLink>
+        <NavLink href="admin/genres">Жанрове</NavLink>
+        <NavLink href="admin/roles">Роли</NavLink>
+        <NavLink href="admin/import">Импорт</NavLink>
+    </nav>
+</div>

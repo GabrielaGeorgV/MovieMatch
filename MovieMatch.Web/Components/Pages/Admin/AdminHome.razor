@@ -1,0 +1,70 @@
+@page "/admin"
+@* TODO (M2-09): когато Член 5 добави ролите, смени на [Authorize(Roles = "Admin")]. *@
+@attribute [Authorize]
+@using Microsoft.AspNetCore.Authorization
+@using MovieMatch.Web.Components.Shared
+@using MovieMatch.Web.Temporary
+@inject IMovieService MovieService
+@inject IGenreService GenreService
+@inject IAccountService AccountService
+
+<PageTitle>Администрация – MovieMatch</PageTitle>
+
+<h1>Администрация</h1>
+<AdminNav />
+
+<div class="tiles">
+    <a class="tile card" href="admin/movies">
+        <span class="tile-icon" aria-hidden="true">🎬</span>
+        <span class="tile-number">@(movieCount?.ToString() ?? "…")</span>
+        <span class="tile-label">филма в каталога</span>
+        <span class="tile-link">Управление на филмите →</span>
+    </a>
+
+    <a class="tile card" href="admin/genres">
+        <span class="tile-icon" aria-hidden="true">🏷️</span>
+        <span class="tile-number">@(genreCount?.ToString() ?? "…")</span>
+        <span class="tile-label">жанра</span>
+        <span class="tile-link">Управление на жанровете →</span>
+    </a>
+
+    <a class="tile card" href="admin/roles">
+        <span class="tile-icon" aria-hidden="true">🛡️</span>
+        <span class="tile-number">@(adminCount?.ToString() ?? "…")</span>
+        <span class="tile-label">@(adminCount == 1 ? "администратор" : "администратори") от @(userCount?.ToString() ?? "…") потребители</span>
+        <span class="tile-link">Роли →</span>
+    </a>
+
+    <a class="tile card" href="admin/import">
+        <span class="tile-icon" aria-hidden="true">⬇️</span>
+        <span class="tile-number">Импорт</span>
+        <span class="tile-label">на филм от външна база</span>
+        <span class="tile-link">Скоро (M2-08) →</span>
+    </a>
+</div>
+
+<div class="quick card">
+    <h2>Бързи действия</h2>
+    <a class="btn btn-primary" href="admin/movies/new">＋ Нов филм</a>
+    <a class="btn btn-outline" href="admin/genres">＋ Нов жанр</a>
+</div>
+
+@code {
+    private int? movieCount;
+    private int? genreCount;
+    private int? userCount;
+    private int? adminCount;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var movies = await MovieService.GetMoviesAsync(new MovieSearchQuery());
+        movieCount = movies.Value?.TotalCount;
+
+        var genres = await GenreService.GetAllAsync();
+        genreCount = genres.Value?.Count;
+
+        var users = await AccountService.GetUsersAsync();
+        userCount = users.Value?.Count;
+        adminCount = users.Value?.Count(u => u.IsAdmin);
+    }
+}

@@ -1,12 +1,13 @@
 // ВРЕМЕННА услуга. Прави в паметта това, което истинските услуги ще правят в базата:
-// каталог (FR-10–FR-14), страница на филм (FR-11), оценки (FR-20, FR-23), ревюта (FR-21), списъци (FR-22).
+// каталог (FR-10–FR-14), страница на филм (FR-11), оценки (FR-20, FR-23), ревюта (FR-21), списъци (FR-22),
+// любими жанрове и препоръки (FR-30–FR-38). Администрацията е в SampleMovieService.Admin.cs.
 
 using System.Globalization;
 using Microsoft.AspNetCore.Components.Authorization;
 
 namespace MovieMatch.Web.Temporary;
 
-internal sealed class SampleMovieService(AuthenticationStateProvider authenticationStateProvider, SampleStore store)
+internal sealed partial class SampleMovieService(AuthenticationStateProvider authenticationStateProvider, SampleStore store)
     : IMovieService, ILookupService, IRatingService, IReviewService, IListService,
       IPreferenceService, IRecommendationService
 {
@@ -34,7 +35,7 @@ internal sealed class SampleMovieService(AuthenticationStateProvider authenticat
         List<(SampleMovie Movie, double? Average)> rows;
         lock (store.Sync)
         {
-            rows = SampleData.Movies.Select(m => (Movie: m, Average: Stats(m).Average)).ToList();
+            rows = store.Movies.Select(m => (Movie: m, Average: Stats(m).Average)).ToList();
         }
 
         // 3. Филтриране. Всички условия трябва да са изпълнени едновременно.
@@ -140,9 +141,9 @@ internal sealed class SampleMovieService(AuthenticationStateProvider authenticat
                 movie.Title,
                 movie.ReleaseYear,
                 movie.Duration,
-                SampleData.Descriptions.GetValueOrDefault(movie.Id),
-                PosterUrl: null,
-                SampleData.ImdbIds.GetValueOrDefault(movie.Id),
+                movie.Description,
+                movie.PosterUrl,
+                movie.ImdbId,
                 movie.GenreIds.Select(GenreName).ToList(),
                 movie.LanguageIds.Select(LanguageName).ToList(),
                 average,
@@ -379,11 +380,12 @@ internal sealed class SampleMovieService(AuthenticationStateProvider authenticat
 
         // Повторенията се махат. Непознат жанр е грешка.
         var unique = (genreIds ?? Array.Empty<int>()).Distinct().ToList();
-        if (unique.Any(id => SampleData.Genres.All(g => g.Id != id)))
-            return Result<IReadOnlyList<int>>.Invalid("GenreIds", "Избран е непознат жанр.");
 
         lock (store.Sync)
         {
+            if (unique.Any(id => store.Genres.All(g => g.Id != id)))
+                return Result<IReadOnlyList<int>>.Invalid("GenreIds", "Избран е непознат жанр.");
+
             var preferred = store.For(me).PreferredGenres;
             preferred.Clear();
             preferred.UnionWith(unique);
@@ -438,7 +440,7 @@ internal sealed class SampleMovieService(AuthenticationStateProvider authenticat
             // Стъпка 2. Кандидати: без „Гледани“ (FR-33) и само в ограниченията (FR-32).
             var watchedIds = data.Lists.Where(p => p.Value.Type == ListType.Watched).Select(p => p.Key).ToHashSet();
 
-            var candidates = SampleData.Movies
+            var candidates = store.Movies
                 .Where(m => !watchedIds.Contains(m.Id))
                 .Where(m => query.LanguageId is not int l || m.LanguageIds.Contains(l))
                 .Where(m => query.YearFrom is not int f || m.ReleaseYear >= f)
@@ -467,7 +469,7 @@ internal sealed class SampleMovieService(AuthenticationStateProvider authenticat
     /// Обяснение (FR-34): до две съвпадения с най-много точки, при равенство по GenreId.
     /// Любим жанр: „Драма е сред любимите ви жанрове“. Само от оценки: „Харесали сте филми от жанра Комедия“.
     /// </summary>
-    private static string Explain(SampleMovie movie, Dictionary<int, int> points, HashSet<int> favorite)
+    private string Explain(SampleMovie movie, Dictionary<int, int> points, HashSet<int> favorite)
     {
         var top = movie.GenreIds
             .Where(g => points.GetValueOrDefault(g) > 0)
@@ -499,8 +501,15 @@ internal sealed class SampleMovieService(AuthenticationStateProvider authenticat
     // Жанрове и езици за падащите менюта
     // =====================================================================
 
-    public Task<IReadOnlyList<LookupItem>> GetGenresAsync(CancellationToken ct = default) =>
-        Task.FromResult(SampleData.Genres);
+    public Task<IReadOnlyList<LookupItem>> GetGenresAsync(CancellationToken ct = default)
+    {
+        lock (store.Sync)
+        {
+            // Копие, подредено по име, за да не се промени, докато страницата го ползва.
+            IReadOnlyList<LookupItem> snapshot = store.Genres.OrderBy(g => g.Name, BulgarianTitleComparer).ToList();
+            return Task.FromResult(snapshot);
+        }
+    }
 
     public Task<IReadOnlyList<LookupItem>> GetLanguagesAsync(CancellationToken ct = default) =>
         Task.FromResult(SampleData.Languages);
@@ -533,8 +542,13 @@ internal sealed class SampleMovieService(AuthenticationStateProvider authenticat
         return user.Identity?.IsAuthenticated == true ? user.Identity.Name : null;
     }
 
-    private static SampleMovie? Find(int movieId) =>
-        SampleData.Movies.FirstOrDefault(m => m.Id == movieId);
+    private SampleMovie? Find(int movieId)
+    {
+        lock (store.Sync)
+        {
+            return store.Movies.FirstOrDefault(m => m.Id == movieId);
+        }
+    }
 
     /// <summary>
     /// Средна оценка и брой оценки: измислените „чужди“ оценки + оценките на потребителите в сайта.
@@ -572,16 +586,22 @@ internal sealed class SampleMovieService(AuthenticationStateProvider authenticat
         entry.WatchedAt,
         data.Ratings.TryGetValue(movie.Id, out var rating) ? rating : null);
 
-    private static string GenreName(int id) => SampleData.Genres.First(g => g.Id == id).Name;
+    private string GenreName(int id)
+    {
+        lock (store.Sync)
+        {
+            return store.Genres.FirstOrDefault(g => g.Id == id)?.Name ?? "?";
+        }
+    }
 
     private static string LanguageName(int id) => SampleData.Languages.First(l => l.Id == id).Name;
 
-    private static MovieCardViewModel ToCard(SampleMovie m, double? average) => new(
+    private MovieCardViewModel ToCard(SampleMovie m, double? average) => new(
         m.Id,
         m.Title,
         m.ReleaseYear,
         m.Duration,
         m.GenreIds.Select(GenreName).ToList(),
-        PosterUrl: null,
+        m.PosterUrl,
         average);
 }

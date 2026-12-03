@@ -1,0 +1,251 @@
+@page "/admin/genres"
+@* TODO (M2-09): когато Член 5 добави ролите, смени на [Authorize(Roles = "Admin")]. *@
+@attribute [Authorize]
+@using Microsoft.AspNetCore.Authorization
+@using MovieMatch.Web.Components.Shared
+@using MovieMatch.Web.Temporary
+@inject IGenreService GenreService
+
+<PageTitle>Жанрове – Администрация – MovieMatch</PageTitle>
+
+<h1>Администрация</h1>
+<AdminNav />
+
+@* ===== Нов жанр ===== *@
+<form class="add card" @onsubmit="CreateAsync">
+    <label class="form-label" for="new-genre">Нов жанр</label>
+    <div class="add-row">
+        <input id="new-genre" class="form-control" maxlength="50" placeholder="напр. Мюзикъл"
+               @bind="newName" @bind:event="oninput"
+               aria-invalid="@(newError is null ? null : "true")" aria-describedby="new-genre-error" />
+        <button type="submit" class="btn btn-primary" disabled="@(busy || string.IsNullOrWhiteSpace(newName))">Добави</button>
+    </div>
+    <FieldError Text="@newError" Id="new-genre-error" />
+</form>
+
+<ResultMessage Text="@message" IsError="@messageIsError" />
+
+@* ===== Списък ===== *@
+@if (genres is null)
+{
+    <p class="muted">Зареждане…</p>
+}
+else if (genres.Count == 0)
+{
+    <p class="muted">Още няма жанрове.</p>
+}
+else
+{
+    <div class="card table-card">
+        <table class="admin-table">
+            <thead>
+                <tr>
+                    <th scope="col">Жанр</th>
+                    <th scope="col">Филми</th>
+                    <th scope="col" class="actions"><span class="visually-hidden">Действия</span></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var genre in genres)
+                {
+                    <tr @key="genre.Id">
+                        <td data-label="Жанр">
+                            @if (editingId == genre.Id)
+                            {
+                                <form class="rename" @onsubmit="() => RenameAsync(genre)">
+                                    <label class="visually-hidden" for="@($"rename-{genre.Id}")">Ново име за @genre.Name</label>
+                                    <input id="@($"rename-{genre.Id}")" class="form-control" maxlength="50"
+                                           @bind="editName" @bind:event="oninput"
+                                           aria-invalid="@(editError is null ? null : "true")" />
+                                    <button type="submit" class="btn btn-primary btn-sm" disabled="@busy">Запази</button>
+                                    <button type="button" class="link-btn" disabled="@busy" @onclick="CancelEdit">Отказ</button>
+                                </form>
+                                <FieldError Text="@editError" />
+                            }
+                            else
+                            {
+                                <strong>@genre.Name</strong>
+                            }
+                        </td>
+                        <td data-label="Филми">
+                            <span class="badge-pill">@genre.MovieCount</span>
+                        </td>
+                        <td class="actions">
+                            @if (confirmDeleteId == genre.Id)
+                            {
+                                <span class="confirm-text">Изтриване?</span>
+                                <button type="button" class="btn btn-danger btn-sm" disabled="@busy" @onclick="() => DeleteAsync(genre)">Да, изтрий</button>
+                                <button type="button" class="link-btn" disabled="@busy" @onclick="() => confirmDeleteId = null">Отказ</button>
+                            }
+                            else if (editingId != genre.Id)
+                            {
+                                <button type="button" class="link-btn" disabled="@busy" @onclick="() => StartEdit(genre)">Преименувай</button>
+                                <button type="button" class="link-btn danger" disabled="@busy" @onclick="() => AskDelete(genre)">Изтрий</button>
+                            }
+                        </td>
+                    </tr>
+                    if (confirmDeleteId == genre.Id)
+                    {
+                        <tr class="confirm-row">
+                            <td colspan="3">
+                                ⚠ „@genre.Name“ ще се махне от @genre.MovieCount @(genre.MovieCount == 1 ? "филм" : "филма")
+                                и от любимите жанрове на потребителите.
+                            </td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@code {
+    private IReadOnlyList<GenreViewModel>? genres;
+    private string newName = "";
+    private string? newError;
+
+    private int? editingId;
+    private string editName = "";
+    private string? editError;
+
+    private int? confirmDeleteId;
+    private bool busy;
+    private string? message;
+    private bool messageIsError;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        var loaded = await GenreService.GetAllAsync();
+        if (loaded.IsSuccess)
+        {
+            genres = loaded.Value;
+        }
+        else
+        {
+            message = loaded.Message ?? "Жанровете не можаха да се заредят.";
+            messageIsError = true;
+        }
+    }
+
+    // ===== Нов =====
+
+    private async Task CreateAsync()
+    {
+        if (busy) return;
+        busy = true;
+        message = newError = null;
+        try
+        {
+            var created = await GenreService.CreateAsync(newName);
+            if (created.IsSuccess && created.Value is not null)
+            {
+                message = $"Жанрът „{created.Value.Name}“ е добавен.";
+                messageIsError = false;
+                newName = "";
+                await LoadAsync();
+            }
+            else
+            {
+                newError = created.FieldErrors.GetValueOrDefault("Name") ?? created.Message;
+            }
+        }
+        catch (Exception)
+        {
+            newError = "Нещо се обърка. Опитайте отново.";
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    // ===== Преименуване =====
+
+    private void StartEdit(GenreViewModel genre)
+    {
+        message = editError = null;
+        confirmDeleteId = null;
+        editingId = genre.Id;
+        editName = genre.Name;
+    }
+
+    private void CancelEdit()
+    {
+        editingId = null;
+        editError = null;
+    }
+
+    private async Task RenameAsync(GenreViewModel genre)
+    {
+        if (busy) return;
+        busy = true;
+        message = editError = null;
+        try
+        {
+            var updated = await GenreService.UpdateAsync(genre.Id, editName);
+            if (updated.IsSuccess && updated.Value is not null)
+            {
+                message = $"„{genre.Name}“ е преименуван на „{updated.Value.Name}“.";
+                messageIsError = false;
+                editingId = null;
+                await LoadAsync();
+            }
+            else
+            {
+                editError = updated.FieldErrors.GetValueOrDefault("Name") ?? updated.Message;
+            }
+        }
+        catch (Exception)
+        {
+            editError = "Нещо се обърка. Опитайте отново.";
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    // ===== Изтриване =====
+
+    private void AskDelete(GenreViewModel genre)
+    {
+        message = null;
+        editingId = null;
+        confirmDeleteId = genre.Id;
+    }
+
+    private async Task DeleteAsync(GenreViewModel genre)
+    {
+        if (busy) return;
+        busy = true;
+        message = null;
+        try
+        {
+            var deleted = await GenreService.DeleteAsync(genre.Id);
+            if (deleted.IsSuccess)
+            {
+                message = $"Жанрът „{genre.Name}“ е изтрит.";
+                messageIsError = false;
+                await LoadAsync();
+            }
+            else
+            {
+                // Напр. „… е единственият жанр на „Урок“ …“
+                message = deleted.Message ?? "Жанрът не можа да се изтрие.";
+                messageIsError = true;
+            }
+            confirmDeleteId = null;
+        }
+        catch (Exception)
+        {
+            message = "Нещо се обърка. Опитайте отново.";
+            messageIsError = true;
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+}

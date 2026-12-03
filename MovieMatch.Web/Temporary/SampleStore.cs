@@ -1,4 +1,4 @@
-// ВРЕМЕННО „хранилище“ в паметта. Помни оценките, ревютата и списъците на всеки потребител,
+// ВРЕМЕННО „хранилище“ в паметта. Помни каталога, оценките, ревютата, списъците и администраторите,
 // докато сайтът работи. При рестарт (F5 във Visual Studio) всичко се връща в началното положение.
 // Истинската база ще я направи Член 1.
 
@@ -19,17 +19,46 @@ internal sealed class UserData
 
 internal sealed class SampleStore
 {
-    // Само една нишка може да чете или пише в даден момент.
+    // Само една нишка може да чете или пише в даден момент. Всичко по-долу се ползва вътре в lock (Sync).
     public object Sync { get; } = new();
+
+    /// <summary>Каталогът. Администрацията добавя, променя и трие филми тук.</summary>
+    public List<SampleMovie> Movies { get; }
+
+    /// <summary>Жанровете. Администрацията ги добавя, преименува и трие.</summary>
+    public List<LookupItem> Genres { get; }
+
+    /// <summary>Id-тата на администраторите (временно, докато Член 5 направи ролите).</summary>
+    public HashSet<string> AdminUserIds { get; } = new();
 
     private readonly Dictionary<string, UserData> users = new(StringComparer.OrdinalIgnoreCase);
     private int nextReviewId = 1000;
+    private int nextMovieId;
+    private int nextGenreId;
+
+    public SampleStore()
+    {
+        // Начално състояние от SampleData, заедно с описанията и IMDb идентификаторите.
+        Movies = SampleData.Movies
+            .Select(m => m with
+            {
+                Description = SampleData.Descriptions.GetValueOrDefault(m.Id),
+                ImdbId = SampleData.ImdbIds.GetValueOrDefault(m.Id)
+            })
+            .ToList();
+        Genres = SampleData.Genres.ToList();
+
+        nextMovieId = Movies.Max(m => m.Id);
+        nextGenreId = Genres.Max(g => g.Id);
+    }
 
     public int NextReviewId() => ++nextReviewId;
+    public int NextMovieId() => ++nextMovieId;
+    public int NextGenreId() => ++nextGenreId;
 
     /// <summary>
     /// Данните на потребителя. Новият потребител получава няколко примерни записа,
-    /// за да не е всичко празно. Викай само вътре в lock (Sync).
+    /// за да не е всичко празно.
     /// </summary>
     public UserData For(string userName)
     {
@@ -39,18 +68,21 @@ internal sealed class SampleStore
         data = new UserData();
         foreach (var (movieId, sample) in SampleData.MyData)
         {
+            if (Movies.All(m => m.Id != movieId))
+                continue; // филмът е изтрит от администратор
+
             if (sample.Rating is int rating)
                 data.Ratings[movieId] = rating;
             if (sample.List is ListType list)
                 data.Lists[movieId] = new ListEntry(list, DateTime.Now.AddDays(-movieId), sample.WatchedAt);
         }
-        foreach (var review in SampleData.Reviews.Where(r => r.IsMine))
+        foreach (var review in SampleData.Reviews.Where(r => r.IsMine && Movies.Any(m => m.Id == r.MovieId)))
             data.Reviews[review.MovieId] = new UserReview(review.Id, review.CreatedAt, review.UpdatedAt, review.Content);
 
         users[userName] = data;
         return data;
     }
 
-    /// <summary>Всички потребители, които имат данни. Викай само вътре в lock (Sync).</summary>
+    /// <summary>Всички потребители, които имат данни.</summary>
     public IEnumerable<KeyValuePair<string, UserData>> AllUsers => users;
 }

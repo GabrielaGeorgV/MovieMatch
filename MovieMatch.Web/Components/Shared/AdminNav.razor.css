@@ -1,0 +1,42 @@
+.admin-head {
+    margin-bottom: 1.5rem;
+}
+
+.temp-warning {
+    display: flex;
+    gap: 0.6rem;
+    align-items: flex-start;
+    padding: 0.6rem 1rem;
+    margin-bottom: 1rem;
+    border-radius: var(--radius-sm);
+    border: 1px dashed rgba(255, 200, 87, 0.55);
+    background: rgba(255, 200, 87, 0.07);
+    color: var(--rating);
+    font-size: 0.88rem;
+}
+
+.admin-tabs {
+    display: flex;
+    gap: 0.25rem;
+    overflow-x: auto;
+    border-bottom: 1px solid var(--border);
+}
+
+    .admin-tabs ::deep a {
+        padding: 0.6rem 1rem;
+        margin-bottom: -1px;
+        color: var(--text-muted);
+        font-weight: 600;
+        text-decoration: none;
+        white-space: nowrap;
+        border-bottom: 3px solid transparent;
+    }
+
+        .admin-tabs ::deep a:hover {
+            color: var(--text);
+        }
+
+        .admin-tabs ::deep a.active {
+            color: var(--accent);
+            border-bottom-color: var(--accent);
+        }
