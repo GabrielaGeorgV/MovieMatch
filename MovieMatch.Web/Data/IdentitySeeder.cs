@@ -1,5 +1,4 @@
-﻿
-using Microsoft.AspNetCore.Identity;
+﻿using Microsoft.AspNetCore.Identity;
 
 namespace MovieMatch.Web.Data;
 
@@ -23,32 +22,41 @@ public static class IdentitySeeder
 
         if (adminUser is null)
         {
-            throw new InvalidOperationException(
-                $"Admin account '{adminEmail}' was not found. Register the account first.");
-        }
+            var temporaryPassword =
+                configuration["AdminAccount:TemporaryPassword"];
 
-        if (!adminUser.EmailConfirmed)
-        {
-            throw new InvalidOperationException(
-                "The configured admin account email is not confirmed.");
-        }
+            if (string.IsNullOrWhiteSpace(temporaryPassword))
+            {
+                throw new InvalidOperationException(
+                    "AdminAccount:TemporaryPassword must be configured " +
+                    "to create the initial admin account.");
+            }
 
-        if (!await userManager.IsInRoleAsync(adminUser, RoleNames.Admin))
-        {
-            var result = await userManager.AddToRoleAsync(
+            adminUser = new ApplicationUser
+            {
+                UserName = adminEmail,
+                Email = adminEmail,
+                EmailConfirmed = true,
+                MustChangePassword = true
+            };
+
+            var createResult = await userManager.CreateAsync(
                 adminUser,
-                RoleNames.Admin);
+                temporaryPassword);
 
-            if (!result.Succeeded)
+            if (!createResult.Succeeded)
             {
                 var errors = string.Join(
                     ", ",
-                    result.Errors.Select(error => error.Description));
+                    createResult.Errors.Select(error => error.Description));
 
                 throw new InvalidOperationException(
-                    $"Could not assign Admin role: {errors}");
+                    $"Could not create initial admin account: {errors}");
             }
         }
+
+        await EnsureRoleAsync(userManager, adminUser, RoleNames.User);
+        await EnsureRoleAsync(userManager, adminUser, RoleNames.Admin);
     }
 
     private static async Task SeedRolesAsync(
@@ -77,6 +85,29 @@ public static class IdentitySeeder
                         $"Could not create role '{role}': {errors}");
                 }
             }
+        }
+    }
+
+    private static async Task EnsureRoleAsync(
+        UserManager<ApplicationUser> userManager,
+        ApplicationUser user,
+        string role)
+    {
+        if (await userManager.IsInRoleAsync(user, role))
+        {
+            return;
+        }
+
+        var result = await userManager.AddToRoleAsync(user, role);
+
+        if (!result.Succeeded)
+        {
+            var errors = string.Join(
+                ", ",
+                result.Errors.Select(error => error.Description));
+
+            throw new InvalidOperationException(
+                $"Could not assign role '{role}': {errors}");
         }
     }
 }

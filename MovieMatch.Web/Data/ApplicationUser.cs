@@ -1,10 +1,8 @@
 using Microsoft.AspNetCore.Identity;
 
-namespace MovieMatch.Web.Data
-{
-    // Add profile data for application users by adding properties to the ApplicationUser class
-    public class ApplicationUser : IdentityUser
-    {
-    }
+namespace MovieMatch.Web.Data;
 
+public class ApplicationUser : IdentityUser
+{
+    public bool MustChangePassword { get; set; } = false;
 }

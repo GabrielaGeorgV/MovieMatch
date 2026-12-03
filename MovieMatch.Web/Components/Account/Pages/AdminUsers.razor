@@ -1,0 +1,143 @@
+@page "/admin/users"
+@layout MovieMatch.Web.Components.Layout.MainLayout
+
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Identity
+@using Microsoft.EntityFrameworkCore
+@using MovieMatch.Application.Interfaces
+@using MovieMatch.Web.Data
+
+@attribute [Authorize(Roles = RoleNames.Admin)]
+
+@inject UserManager<ApplicationUser> UserManager
+@inject IAccountService AccountService
+@inject IAccessGuard AccessGuard
+
+<PageTitle>Manage users</PageTitle>
+
+<h1>Manage users</h1>
+
+@if (isLoading)
+{
+    <p>Loading users...</p>
+}
+else if (!hasAccess)
+{
+    <div class="alert alert-danger">
+    You are not authorized to manage users, or you must change your temporary password first.
+    </div>
+}
+else
+{
+    @if (!string.IsNullOrWhiteSpace(message))
+    {
+        <div class="alert alert-info" role="alert">
+            @message
+        </div>
+    }
+
+    <table class="table">
+        <thead>
+            <tr>
+                <th>Email</th>
+                <th>Admin role</th>
+                <th>Action</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var user in users)
+            {
+                <tr>
+                    <td>@user.Email</td>
+                    <td>
+                        @(user.IsAdmin ? "Yes" : "No")
+                    </td>
+                    <td>
+                        <button class="btn btn-sm @(user.IsAdmin ? "btn-danger" : "btn-primary")"
+                                disabled="@isUpdating"
+                                @onclick="() => ChangeRoleAsync(user)">
+                            @(user.IsAdmin ? "Remove Admin" : "Make Admin")
+                        </button>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private List<UserRow> users = [];
+    private bool isLoading = true;
+    private bool hasAccess;
+    private bool isUpdating;
+    private string? message;
+
+   protected override async Task OnInitializedAsync()
+{
+    hasAccess = await AccessGuard.RequireAdminAsync();
+
+    if (hasAccess)
+    {
+        await LoadUsersAsync();
+    }
+
+    isLoading = false;
+}
+
+    private async Task LoadUsersAsync()
+    {
+        var allUsers = await UserManager.Users
+            .OrderBy(user => user.Email)
+            .ToListAsync();
+
+        users = [];
+
+        foreach (var user in allUsers)
+        {
+            users.Add(new UserRow
+            {
+                Id = user.Id,
+                Email = user.Email ?? "(no email)",
+                IsAdmin = await UserManager.IsInRoleAsync(
+                    user,
+                    RoleNames.Admin)
+            });
+        }
+    }
+
+    private async Task ChangeRoleAsync(UserRow user)
+    {
+        isUpdating = true;
+        message = null;
+
+        try
+        {
+            var result = await AccountService.ChangeAdminRoleAsync(
+                user.Id,
+                grant: !user.IsAdmin);
+
+            if (!result)
+            {
+                message = "The operation was rejected. Check your permissions and make sure at least one administrator remains.";
+                return;
+            }
+
+            message = user.IsAdmin
+                ? $"Admin role removed from {user.Email}."
+                : $"Admin role granted to {user.Email}.";
+
+            await LoadUsersAsync();
+        }
+        finally
+        {
+            isUpdating = false;
+        }
+    }
+
+    private sealed class UserRow
+    {
+        public string Id { get; set; } = "";
+        public string Email { get; set; } = "";
+        public bool IsAdmin { get; set; }
+    }
+}
