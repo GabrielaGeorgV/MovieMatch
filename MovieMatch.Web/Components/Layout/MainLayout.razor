@@ -1,4 +1,13 @@
 ﻿@inherits LayoutComponentBase
+@using Microsoft.AspNetCore.Components.Authorization
+
+<AuthorizeView>
+    <Authorized>
+        <div class="d-flex justify-content-end p-3">
+            <Logout />
+        </div>
+    </Authorized>
+</AuthorizeView>
 
 @Body
 

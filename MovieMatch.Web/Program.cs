@@ -43,10 +43,18 @@ var app = builder.Build();
 // Seed roles
 using (var scope = app.Services.CreateScope())
 {
-    var roleManager = scope.ServiceProvider
+    var services = scope.ServiceProvider;
+
+    var roleManager = services
         .GetRequiredService<RoleManager<IdentityRole>>();
 
-    await IdentitySeeder.SeedRolesAsync(roleManager);
+    var userManager = services
+        .GetRequiredService<UserManager<ApplicationUser>>();
+
+    await IdentitySeeder.SeedAsync(
+        roleManager,
+        userManager,
+        builder.Configuration);
 }
 
 // Configure the HTTP request pipeline.
