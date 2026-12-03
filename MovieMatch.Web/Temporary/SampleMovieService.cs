@@ -7,7 +7,8 @@ using Microsoft.AspNetCore.Components.Authorization;
 namespace MovieMatch.Web.Temporary;
 
 internal sealed class SampleMovieService(AuthenticationStateProvider authenticationStateProvider, SampleStore store)
-    : IMovieService, ILookupService, IRatingService, IReviewService, IListService
+    : IMovieService, ILookupService, IRatingService, IReviewService, IListService,
+      IPreferenceService, IRecommendationService
 {
     private const int MaxReviewLength = 2000;
 
@@ -25,18 +26,7 @@ internal sealed class SampleMovieService(AuthenticationStateProvider authenticat
         await Task.Delay(150, ct);
 
         // 1. Проверка на входа.
-        var errors = new Dictionary<string, string>();
-        int maxYear = DateTime.Today.Year + 2;
-
-        if (query.YearFrom is < 1888 || query.YearFrom > maxYear)
-            errors[nameof(query.YearFrom)] = $"Годината трябва да е между 1888 и {maxYear}.";
-        if (query.YearTo is < 1888 || query.YearTo > maxYear)
-            errors[nameof(query.YearTo)] = $"Годината трябва да е между 1888 и {maxYear}.";
-        if (query.YearFrom is int from && query.YearTo is int to && from > to)
-            errors[nameof(query.YearTo)] = "Крайната година не може да е преди началната.";
-        if (query.MaxDuration is < 1 or > 600)
-            errors[nameof(query.MaxDuration)] = "Продължителността трябва да е между 1 и 600 минути.";
-
+        var errors = ValidateConstraints(query.YearFrom, query.YearTo, query.MaxDuration);
         if (errors.Count > 0)
             return Result<PagedResult<MovieCardViewModel>>.Validation("Проверете избраните филтри.", errors);
 
@@ -362,6 +352,150 @@ internal sealed class SampleMovieService(AuthenticationStateProvider authenticat
     }
 
     // =====================================================================
+    // Любими жанрове (FR-30)
+    // =====================================================================
+
+    public async Task<Result<IReadOnlyList<int>>> GetMyGenresAsync(CancellationToken ct = default)
+    {
+        await Task.Delay(100, ct);
+
+        string? me = await CurrentUserNameAsync();
+        if (me is null)
+            return Result<IReadOnlyList<int>>.Unauthenticated();
+
+        lock (store.Sync)
+        {
+            return Result<IReadOnlyList<int>>.Success(store.For(me).PreferredGenres.Order().ToList());
+        }
+    }
+
+    public async Task<Result<IReadOnlyList<int>>> SetGenresAsync(IReadOnlyList<int> genreIds, CancellationToken ct = default)
+    {
+        await Task.Delay(150, ct);
+
+        string? me = await CurrentUserNameAsync();
+        if (me is null)
+            return Result<IReadOnlyList<int>>.Unauthenticated();
+
+        // Повторенията се махат. Непознат жанр е грешка.
+        var unique = (genreIds ?? Array.Empty<int>()).Distinct().ToList();
+        if (unique.Any(id => SampleData.Genres.All(g => g.Id != id)))
+            return Result<IReadOnlyList<int>>.Invalid("GenreIds", "Избран е непознат жанр.");
+
+        lock (store.Sync)
+        {
+            var preferred = store.For(me).PreferredGenres;
+            preferred.Clear();
+            preferred.UnionWith(unique);
+            return Result<IReadOnlyList<int>>.Success(preferred.Order().ToList());
+        }
+    }
+
+    // =====================================================================
+    // Препоръки (FR-31–FR-38, алгоритъм от т. 5.2.1 на архитектурата)
+    // =====================================================================
+
+    public async Task<Result<RecommendationPageViewModel>> GetAsync(RecommendationQuery query, CancellationToken ct = default)
+    {
+        await Task.Delay(150, ct);
+
+        string? me = await CurrentUserNameAsync();
+        if (me is null)
+            return Result<RecommendationPageViewModel>.Unauthenticated();
+
+        // Невалидните ограничения се отказват (FR-32).
+        var errors = ValidateConstraints(query.YearFrom, query.YearTo, query.MaxDuration);
+        if (query.LanguageId is int lang && SampleData.Languages.All(l => l.Id != lang))
+            errors[nameof(query.LanguageId)] = "Непознат език.";
+        if (errors.Count > 0)
+            return Result<RecommendationPageViewModel>.Validation("Проверете ограниченията.", errors);
+
+        lock (store.Sync)
+        {
+            var data = store.For(me);
+
+            // Стъпка 1. Точки за всеки жанр.
+            //   любим жанр +2, оценка 4 → +1, оценка 5 → +2 (за всеки жанр на оценения филм)
+            var points = new Dictionary<int, int>();
+            var favorite = data.PreferredGenres;
+
+            foreach (int genreId in favorite)
+                points[genreId] = points.GetValueOrDefault(genreId) + 2;
+
+            foreach (var (movieId, rating) in data.Ratings)
+            {
+                if (rating < 4 || Find(movieId) is not { } ratedMovie) continue;
+                foreach (int genreId in ratedMovie.GenreIds)
+                    points[genreId] = points.GetValueOrDefault(genreId) + (rating == 5 ? 2 : 1);
+            }
+
+            // M = най-много точки на един жанр. Ако е 0, няма от какво да препоръчваме.
+            int maxPoints = points.Count == 0 ? 0 : points.Values.Max();
+            if (maxPoints == 0)
+                return Result<RecommendationPageViewModel>.Success(
+                    new RecommendationPageViewModel(RecommendationState.NoPreferences, []));
+
+            // Стъпка 2. Кандидати: без „Гледани“ (FR-33) и само в ограниченията (FR-32).
+            var watchedIds = data.Lists.Where(p => p.Value.Type == ListType.Watched).Select(p => p.Key).ToHashSet();
+
+            var candidates = SampleData.Movies
+                .Where(m => !watchedIds.Contains(m.Id))
+                .Where(m => query.LanguageId is not int l || m.LanguageIds.Contains(l))
+                .Where(m => query.YearFrom is not int f || m.ReleaseYear >= f)
+                .Where(m => query.YearTo is not int t || m.ReleaseYear <= t)
+                .Where(m => query.MaxDuration is not int d || m.Duration <= d);
+
+            // Стъпка 3. Резултат = S / (N × M). Резултат 0 не се предлага.
+            var items = candidates
+                .Select(m => (Movie: m, Score: m.GenreIds.Sum(g => points.GetValueOrDefault(g)) / (double)(m.GenreIds.Length * maxPoints)))
+                .Where(x => x.Score > 0)
+                .OrderByDescending(x => x.Score)   // по резултат, без закръгляне
+                .ThenBy(x => x.Movie.Id)           // при равенство — по Id (FR-37)
+                .Select(x => new RecommendationViewModel(
+                    ToCard(x.Movie, Stats(x.Movie).Average),
+                    x.Score,
+                    Explain(x.Movie, points, favorite),
+                    data.Lists.TryGetValue(x.Movie.Id, out var entry) ? entry.Type : null))
+                .ToList();
+
+            var state = items.Count == 0 ? RecommendationState.NoMatches : RecommendationState.Ready;
+            return Result<RecommendationPageViewModel>.Success(new RecommendationPageViewModel(state, items));
+        }
+    }
+
+    /// <summary>
+    /// Обяснение (FR-34): до две съвпадения с най-много точки, при равенство по GenreId.
+    /// Любим жанр: „Драма е сред любимите ви жанрове“. Само от оценки: „Харесали сте филми от жанра Комедия“.
+    /// </summary>
+    private static string Explain(SampleMovie movie, Dictionary<int, int> points, HashSet<int> favorite)
+    {
+        var top = movie.GenreIds
+            .Where(g => points.GetValueOrDefault(g) > 0)
+            .OrderByDescending(g => points[g])
+            .ThenBy(g => g)
+            .Take(2)
+            .ToList();
+
+        // Любимите и тези само от оценки се казват поотделно, за да не твърдим нещо невярно.
+        var fromProfile = top.Where(favorite.Contains).Select(GenreName).ToList();
+        var fromRatings = top.Where(g => !favorite.Contains(g)).Select(GenreName).ToList();
+
+        var sentences = new List<string>();
+
+        if (fromProfile.Count == 1)
+            sentences.Add($"{fromProfile[0]} е сред любимите ви жанрове.");
+        else if (fromProfile.Count == 2)
+            sentences.Add($"{fromProfile[0]} и {fromProfile[1]} са сред любимите ви жанрове.");
+
+        if (fromRatings.Count == 1)
+            sentences.Add($"Харесали сте филми от жанра {fromRatings[0]}.");
+        else if (fromRatings.Count == 2)
+            sentences.Add($"Харесали сте филми от жанровете {fromRatings[0]} и {fromRatings[1]}.");
+
+        return string.Join(" ", sentences);
+    }
+
+    // =====================================================================
     // Жанрове и езици за падащите менюта
     // =====================================================================
 
@@ -374,6 +508,24 @@ internal sealed class SampleMovieService(AuthenticationStateProvider authenticat
     // =====================================================================
     // Помощни
     // =====================================================================
+
+    /// <summary>Проверка на години и продължителност. Обща за каталога и препоръките.</summary>
+    private static Dictionary<string, string> ValidateConstraints(int? yearFrom, int? yearTo, int? maxDuration)
+    {
+        var errors = new Dictionary<string, string>();
+        int maxYear = DateTime.Today.Year + 2;
+
+        if (yearFrom is < 1888 || yearFrom > maxYear)
+            errors["YearFrom"] = $"Годината трябва да е между 1888 и {maxYear}.";
+        if (yearTo is < 1888 || yearTo > maxYear)
+            errors["YearTo"] = $"Годината трябва да е между 1888 и {maxYear}.";
+        if (yearFrom is int from && yearTo is int to && from > to)
+            errors["YearTo"] = "Крайната година не може да е преди началната.";
+        if (maxDuration is < 1 or > 600)
+            errors["MaxDuration"] = "Продължителността трябва да е между 1 и 600 минути.";
+
+        return errors;
+    }
 
     private async Task<string?> CurrentUserNameAsync()
     {

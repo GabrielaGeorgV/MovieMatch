@@ -1,0 +1,174 @@
+@page "/profile"
+@attribute [Authorize]
+@using Microsoft.AspNetCore.Authorization
+@using MovieMatch.Web.Components.Shared
+@using MovieMatch.Web.Temporary
+@inject IPreferenceService PreferenceService
+@inject ILookupService LookupService
+
+<PageTitle>Профил – MovieMatch</PageTitle>
+
+<h1>Профил</h1>
+
+<div class="profile-grid">
+    @* ===== Любими жанрове (FR-30) ===== *@
+    <section class="card" aria-labelledby="genres-title">
+        <h2 id="genres-title">Любими жанрове</h2>
+        <p class="muted">
+            Изберете жанровете, които харесвате. По тях и по оценките ви 4–5 получавате препоръки.
+        </p>
+
+        <ResultMessage Text="@message" IsError="@messageIsError">
+            @if (!messageIsError && saved.Count > 0)
+            {
+                <a class="go" href="recommendations">Към препоръките →</a>
+            }
+        </ResultMessage>
+
+        @if (genres is null)
+        {
+            <p class="muted">Зареждане…</p>
+        }
+        else
+        {
+            <fieldset class="genre-options" disabled="@busy">
+                <legend class="visually-hidden">Изберете любими жанрове</legend>
+                @foreach (var genre in genres)
+                {
+                    <label class="genre-chip @(selected.Contains(genre.Id) ? "on" : "")">
+                        <input type="checkbox"
+                               checked="@selected.Contains(genre.Id)"
+                               @onchange="e => Toggle(genre.Id, e)" />
+                        <span>@genre.Name</span>
+                    </label>
+                }
+            </fieldset>
+
+            <div class="form-footer">
+                <span class="muted">
+                    Избрани: @selected.Count
+                    @if (HasChanges)
+                    {
+                        <span class="unsaved"> · има незапазени промени</span>
+                    }
+                </span>
+                <div class="buttons">
+                    <button type="button" class="btn btn-outline"
+                            disabled="@(busy || saved.Count == 0 && selected.Count == 0)"
+                            @onclick="ClearAll">
+                        Изчисти всички
+                    </button>
+                    <button type="button" class="btn btn-primary"
+                            disabled="@(busy || !HasChanges)"
+                            @onclick="Save">
+                        Запази
+                    </button>
+                </div>
+            </div>
+        }
+    </section>
+
+    @* ===== Акаунт ===== *@
+    <section class="card account-card" aria-labelledby="account-title">
+        <h2 id="account-title">Акаунт</h2>
+        <AuthorizeView>
+            <Authorized>
+                <p class="email">
+                    <span class="avatar" aria-hidden="true">@FirstLetter(context.User.Identity?.Name)</span>
+                    <span>@context.User.Identity?.Name</span>
+                </p>
+            </Authorized>
+        </AuthorizeView>
+        <div class="account-links">
+            <a class="btn btn-outline" href="Account/Manage/ChangePassword">Смяна на паролата</a>
+            <a class="link" href="Account/Manage">Всички настройки на акаунта</a>
+        </div>
+    </section>
+</div>
+
+@code {
+    private IReadOnlyList<LookupItem>? genres;
+    private HashSet<int> saved = new();     // записаните в „базата“
+    private HashSet<int> selected = new();  // отметнатите на екрана
+    private bool busy;
+    private string? message;
+    private bool messageIsError;
+
+    private bool HasChanges => !selected.SetEquals(saved);
+
+    protected override async Task OnInitializedAsync()
+    {
+        genres = await LookupService.GetGenresAsync();
+
+        var mine = await PreferenceService.GetMyGenresAsync();
+        if (mine.IsSuccess && mine.Value is not null)
+        {
+            saved = mine.Value.ToHashSet();
+            selected = mine.Value.ToHashSet();
+        }
+        else
+        {
+            message = mine.Message ?? "Любимите жанрове не можаха да се заредят.";
+            messageIsError = true;
+        }
+    }
+
+    private void Toggle(int genreId, ChangeEventArgs e)
+    {
+        if (e.Value is true)
+            selected.Add(genreId);
+        else
+            selected.Remove(genreId);
+
+        message = null; // старото съобщение вече не е актуално
+    }
+
+    private Task Save() =>
+        SaveAsync(selected.ToList(), selected.Count == 0
+            ? "Любимите жанрове са изчистени."
+            : $"Запазени са {selected.Count} {(selected.Count == 1 ? "любим жанр" : "любими жанра")}.");
+
+    private Task ClearAll()
+    {
+        selected.Clear();
+        return SaveAsync([], "Любимите жанрове са изчистени.");
+    }
+
+    private async Task SaveAsync(IReadOnlyList<int> genreIds, string successText)
+    {
+        if (busy) return;
+        busy = true;
+        message = null;
+
+        try
+        {
+            var result = await PreferenceService.SetGenresAsync(genreIds);
+            if (result.IsSuccess && result.Value is not null)
+            {
+                saved = result.Value.ToHashSet();
+                selected = result.Value.ToHashSet();
+                message = successText;
+                messageIsError = false;
+            }
+            else
+            {
+                message = result.FieldErrors.Count > 0
+                    ? string.Join(" ", result.FieldErrors.Values)
+                    : result.Message ?? "Нещо се обърка. Опитайте отново.";
+                messageIsError = true;
+            }
+        }
+        catch (Exception)
+        {
+            message = "Нещо се обърка. Опитайте отново.";
+            messageIsError = true;
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private static string FirstLetter(string? name) =>
+        string.IsNullOrWhiteSpace(name) ? "?" : char.ToUpper(name.Trim()[0]).ToString();
+}

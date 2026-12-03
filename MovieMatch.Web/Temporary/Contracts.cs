@@ -187,6 +187,50 @@ public interface IListService
     Task<Result<bool>> RemoveAsync(int movieId, CancellationToken ct = default);
 }
 
+/// <summary>Любими жанрове на текущия потребител (FR-30).</summary>
+public interface IPreferenceService
+{
+    /// <summary>Текущите любими жанрове. ЛИПСВА в архитектурата (въпрос 3 в M2-01) — наше предложение.</summary>
+    Task<Result<IReadOnlyList<int>>> GetMyGenresAsync(CancellationToken ct = default);
+
+    /// <summary>Заменя любимите жанрове. Празен списък ги изчиства. Връща записаните (без повторения).</summary>
+    Task<Result<IReadOnlyList<int>>> SetGenresAsync(IReadOnlyList<int> genreIds, CancellationToken ct = default);
+}
+
+/// <summary>Незадължителни ограничения за препоръките (FR-32).</summary>
+public sealed class RecommendationQuery
+{
+    public int? LanguageId { get; set; }
+    public int? YearFrom { get; set; }
+    public int? YearTo { get; set; }
+    public int? MaxDuration { get; set; }
+}
+
+/// <summary>Какво връщат препоръките.</summary>
+public enum RecommendationState
+{
+    Ready,          // има препоръки
+    NoPreferences,  // няма любими жанрове и няма оценки 4–5
+    NoMatches       // има предпочитания, но нито един филм не отговаря
+}
+
+/// <summary>Една препоръка: карта на филма, жанрово съвпадение (0–1) и обяснение.</summary>
+public sealed record RecommendationViewModel(
+    MovieCardViewModel MovieCard,
+    double Score,
+    string Explanation,
+    ListType? MyListType); // наше предложение: за бутона „Искам да гледам“
+
+public sealed record RecommendationPageViewModel(
+    RecommendationState State,
+    IReadOnlyList<RecommendationViewModel> Items);
+
+/// <summary>Жанрови препоръки (т. 5.2.1 от архитектурата).</summary>
+public interface IRecommendationService
+{
+    Task<Result<RecommendationPageViewModel>> GetAsync(RecommendationQuery query, CancellationToken ct = default);
+}
+
 /// <summary>
 /// Списъци за падащите менюта. ТОВА ЛИПСВА в архитектурата (въпрос 1 в M2-01).
 /// Името и мястото ще ги реши Член 1.

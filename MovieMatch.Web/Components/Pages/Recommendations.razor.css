@@ -1,0 +1,242 @@
+.page-head {
+    margin-bottom: 1.25rem;
+}
+
+    .page-head p {
+        margin: 0;
+        max-width: 70ch;
+    }
+
+/* ===== Ограничения ===== */
+.constraints {
+    margin-bottom: 1.25rem;
+    padding: 1rem 1.25rem;
+}
+
+.constraint-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 0.75rem;
+}
+
+.field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    flex: 1 1 170px;
+    min-width: 0;
+}
+
+    .field.small {
+        flex: 0 1 140px;
+    }
+
+    .field > span {
+        font-size: 0.8rem;
+        font-weight: 600;
+        color: var(--text-muted);
+    }
+
+.clear {
+    font-size: 0.9rem;
+    padding-bottom: 0.65rem;
+}
+
+.field-errors {
+    margin: 0.75rem 0 0;
+    padding: 0.6rem 1rem;
+    list-style: none;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--danger);
+    color: var(--danger);
+    background: rgba(255, 122, 112, 0.08);
+}
+
+.status {
+    margin: 0 0 0.75rem;
+    font-size: 0.9rem;
+}
+
+/* ===== Препоръки ===== */
+.recs {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: grid;
+    gap: 0.75rem;
+}
+
+.rec {
+    display: grid;
+    grid-template-columns: 2rem 4.5rem 1fr auto;
+    gap: 1rem 1.25rem;
+    align-items: center;
+    padding: 1rem 1.25rem;
+    transition: border-color 0.2s ease;
+}
+
+    .rec:hover {
+        border-color: rgba(46, 230, 182, 0.35);
+    }
+
+/* Поредният номер вляво. */
+.rank {
+    font-size: 1.5rem;
+    font-weight: 800;
+    text-align: center;
+    background: var(--gradient);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+}
+
+.thumb {
+    aspect-ratio: 2 / 3;
+    border-radius: var(--radius-sm);
+    display: grid;
+    place-items: center;
+    font-weight: 800;
+    font-size: 1.1rem;
+    color: rgba(255, 255, 255, 0.88);
+    text-decoration: none;
+}
+
+.rec-main {
+    min-width: 0;
+}
+
+.rec-title {
+    font-size: 1.1rem;
+    font-weight: 700;
+    color: var(--text);
+    text-decoration: none;
+}
+
+    .rec-title:hover {
+        color: var(--accent);
+    }
+
+.meta {
+    margin: 0.15rem 0 0.5rem;
+    font-size: 0.86rem;
+    color: var(--text-muted);
+}
+
+/* Обяснението е най-важното — малко по-изпъкнало. */
+.why {
+    margin: 0 0 0.6rem;
+    font-size: 0.95rem;
+}
+
+.match {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+}
+
+.match-bar {
+    flex: 0 1 10rem;
+    height: 0.4rem;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.08);
+    overflow: hidden;
+}
+
+    .match-bar > span {
+        display: block;
+        height: 100%;
+        background: var(--gradient);
+        border-radius: 999px;
+    }
+
+.match-text {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    white-space: nowrap;
+}
+
+.rec-actions {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0.5rem;
+}
+
+.in-list {
+    font-weight: 600;
+    color: var(--accent);
+    padding: 0.55rem 0;
+    white-space: nowrap;
+}
+
+.link-button {
+    font: inherit;
+    font-size: 0.86rem;
+    background: none;
+    border: none;
+    padding: 0;
+    color: var(--text-muted);
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+    .link-button:hover:not(:disabled) {
+        color: var(--accent);
+    }
+
+    .link-button:disabled {
+        cursor: wait;
+        opacity: 0.6;
+    }
+
+/* ===== Празни състояния ===== */
+.state {
+    text-align: center;
+    padding: 2.5rem 1.5rem;
+}
+
+.state-icon {
+    font-size: 2.5rem;
+    margin: 0 0 0.5rem;
+}
+
+.state p.muted {
+    max-width: 52ch;
+    margin-left: auto;
+    margin-right: auto;
+}
+
+.state-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.5rem;
+    margin-top: 1rem;
+}
+
+/* ===== Таблет и телефон ===== */
+@media (max-width: 860px) {
+    .rec {
+        grid-template-columns: 4rem 1fr;
+    }
+
+    .rank {
+        display: none;
+    }
+
+    .rec-actions {
+        grid-column: 1 / -1;
+        flex-direction: row;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+    }
+}
+
+@media (max-width: 575.98px) {
+    .field,
+    .field.small {
+        flex: 1 1 calc(50% - 0.75rem);
+    }
+}

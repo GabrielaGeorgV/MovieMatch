@@ -1,0 +1,311 @@
+@page "/recommendations"
+@attribute [Authorize]
+@using Microsoft.AspNetCore.Authorization
+@using MovieMatch.Web.Components.Shared
+@using MovieMatch.Web.Temporary
+@implements IDisposable
+@inject IRecommendationService RecommendationService
+@inject ILookupService LookupService
+@inject IListService ListService
+@inject NavigationManager Navigation
+
+<PageTitle>Препоръки – MovieMatch</PageTitle>
+
+<div class="page-head">
+    <h1>Препоръки за вас</h1>
+    <p class="muted">Подредени по любимите ви жанрове и по филмите, които сте оценили с 4 или 5. Гледаните филми не се показват.</p>
+</div>
+
+@* ===== Ограничения (FR-32). Пазят се в адреса, както в каталога. ===== *@
+<section class="constraints card" aria-label="Ограничения">
+    <div class="constraint-row">
+        <label class="field">
+            <span>Език</span>
+            <select class="form-select" value="@(Lang?.ToString() ?? "")"
+                    @onchange="@(e => SetConstraint("lang", ParseInt(e.Value)))">
+                <option value="">Всички</option>
+                @foreach (var language in languages)
+                {
+                    <option value="@language.Id">@language.Name</option>
+                }
+            </select>
+        </label>
+
+        <label class="field small">
+            <span>Година от</span>
+            <input type="number" class="form-control" min="1888" max="@maxYear" inputmode="numeric"
+                   value="@From" @onchange="@(e => SetConstraint("from", ParseInt(e.Value)))"
+                   aria-invalid="@(HasError("YearFrom") ? "true" : null)" />
+        </label>
+
+        <label class="field small">
+            <span>Година до</span>
+            <input type="number" class="form-control" min="1888" max="@maxYear" inputmode="numeric"
+                   value="@To" @onchange="@(e => SetConstraint("to", ParseInt(e.Value)))"
+                   aria-invalid="@(HasError("YearTo") ? "true" : null)" />
+        </label>
+
+        <label class="field small">
+            <span>Имам време до (мин)</span>
+            <input type="number" class="form-control" min="1" max="600" inputmode="numeric"
+                   value="@Max" @onchange="@(e => SetConstraint("max", ParseInt(e.Value)))"
+                   aria-invalid="@(HasError("MaxDuration") ? "true" : null)" />
+        </label>
+
+        @if (HasAnyConstraint)
+        {
+            <a class="clear" href="recommendations">Изчисти ограниченията</a>
+        }
+    </div>
+
+    @if (result is { IsSuccess: false, FieldErrors.Count: > 0 })
+    {
+        <ul class="field-errors" role="alert">
+            @foreach (var error in result.FieldErrors.Values.Distinct())
+            {
+                <li>@error</li>
+            }
+        </ul>
+    }
+</section>
+
+<ResultMessage Text="@message" IsError="@messageIsError" />
+
+@* ===== Резултат ===== *@
+@if (result is null)
+{
+    <p class="muted">Подбираме филми…</p>
+}
+else if (!result.IsSuccess)
+{
+    if (result.FieldErrors.Count == 0)
+    {
+        <div class="alert alert-danger" role="alert">@(result.Message ?? "Препоръките не можаха да се заредят. Опитайте отново.")</div>
+    }
+}
+else if (result.Value!.State == RecommendationState.NoPreferences)
+{
+    @* Няма любими жанрове и няма оценки 4–5 (FR-35). *@
+    <div class="state card">
+        <p class="state-icon" aria-hidden="true">✨</p>
+        <h2>Кажете ни какво харесвате</h2>
+        <p class="muted">Изберете любими жанрове или оценете с 4–5 филми, които са ви харесали, и ще ви предложим подходящи.</p>
+        <div class="state-actions">
+            <a class="btn btn-primary" href="profile">Избери любими жанрове</a>
+            <a class="btn btn-outline" href="movies">Оцени филми от каталога</a>
+        </div>
+    </div>
+}
+else if (result.Value.State == RecommendationState.NoMatches)
+{
+    @* Има предпочитания, но нищо не отговаря. Ограниченията НЕ се махат сами (FR-36). *@
+    <div class="state card">
+        <p class="state-icon" aria-hidden="true">🔍</p>
+        <h2>Няма филми по тези ограничения</h2>
+        <p class="muted">Опитайте с други ограничения или добавете още любими жанрове.</p>
+        <div class="state-actions">
+            @if (HasAnyConstraint)
+            {
+                <a class="btn btn-primary" href="recommendations">Изчисти ограниченията</a>
+            }
+            <a class="btn btn-outline" href="profile">Промени любимите жанрове</a>
+        </div>
+    </div>
+}
+else
+{
+    var items = result.Value.Items;
+
+    <p class="status muted" aria-live="polite">
+        @items.Count @(items.Count == 1 ? "предложение" : "предложения")
+    </p>
+
+    <ol class="recs">
+        @for (int i = 0; i < items.Count; i++)
+        {
+            var rec = items[i];
+            var movie = rec.MovieCard;
+            int rank = i + 1;
+            int percent = (int)Math.Round(rec.Score * 100);
+
+            <li @key="movie.Id" class="rec card">
+                <span class="rank" aria-hidden="true">@rank</span>
+
+                <a class="thumb" href="@($"movies/{movie.Id}")" style="@PosterBackground(movie.Id)" tabindex="-1" aria-hidden="true">
+                    @Initials(movie.Title)
+                </a>
+
+                <div class="rec-main">
+                    <a class="rec-title" href="@($"movies/{movie.Id}")">@movie.Title</a>
+                    <p class="meta">
+                        @movie.ReleaseYear · @movie.Duration мин · @string.Join(", ", movie.Genres)
+                        @if (movie.AverageRating is double average)
+                        {
+                            <span> · ★ @average.ToString("0.0")</span>
+                        }
+                    </p>
+
+                    @* Обяснение (FR-34) *@
+                    <p class="why"><span aria-hidden="true">✨</span> @rec.Explanation</p>
+
+                    @* Жанрово съвпадение. Не е предсказана оценка, а колко пасват жанровете. *@
+                    <div class="match" title="Колко пасват жанровете на филма с вашите предпочитания">
+                        <span class="match-bar" aria-hidden="true"><span style="width: @(percent)%"></span></span>
+                        <span class="match-text">Жанрово съвпадение @(percent)%</span>
+                    </div>
+                </div>
+
+                @* Добавяне в списък директно от препоръката (FR-38). *@
+                <div class="rec-actions">
+                    @if (rec.MyListType == ListType.WantToWatch)
+                    {
+                        <span class="in-list">✓ В „Искам да гледам“</span>
+                    }
+                    else
+                    {
+                        <button type="button" class="btn btn-primary" disabled="@busy"
+                                @onclick="() => AddToWatchlist(rec)">
+                            🔖 Искам да гледам
+                        </button>
+                    }
+                    <button type="button" class="link-button" disabled="@busy"
+                            @onclick="() => MarkWatched(rec)">
+                        Вече съм го гледал
+                    </button>
+                </div>
+            </li>
+        }
+    </ol>
+}
+
+@code {
+    // ===== Ограниченията от адреса (?lang=...&from=...&to=...&max=...) =====
+    [SupplyParameterFromQuery(Name = "lang")] public int? Lang { get; set; }
+    [SupplyParameterFromQuery(Name = "from")] public int? From { get; set; }
+    [SupplyParameterFromQuery(Name = "to")] public int? To { get; set; }
+    [SupplyParameterFromQuery(Name = "max")] public int? Max { get; set; }
+
+    private IReadOnlyList<LookupItem> languages = [];
+    private Result<RecommendationPageViewModel>? result;
+    private CancellationTokenSource? loadCts;
+    private readonly int maxYear = DateTime.Today.Year + 2;
+
+    private bool busy;
+    private string? message;
+    private bool messageIsError;
+
+    private bool HasAnyConstraint => Lang is not null || From is not null || To is not null || Max is not null;
+
+    protected override async Task OnInitializedAsync()
+    {
+        languages = await LookupService.GetLanguagesAsync();
+    }
+
+    // Вика се при всяка промяна на ограниченията в адреса.
+    protected override async Task OnParametersSetAsync()
+    {
+        message = null;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        loadCts?.Cancel();
+        loadCts = new CancellationTokenSource();
+
+        var query = new RecommendationQuery
+        {
+            LanguageId = Lang,
+            YearFrom = From,
+            YearTo = To,
+            MaxDuration = Max
+        };
+
+        try
+        {
+            result = await RecommendationService.GetAsync(query, loadCts.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            // По-нова заявка вече е тръгнала.
+        }
+    }
+
+    private void SetConstraint(string key, int? value)
+    {
+        Navigation.NavigateTo(Navigation.GetUriWithQueryParameter(key, value));
+    }
+
+    // ===== Действия =====
+
+    private Task AddToWatchlist(RecommendationViewModel rec) =>
+        RunAsync(() => ListService.MoveAsync(rec.MovieCard.Id, ListType.WantToWatch, null),
+                 $"„{rec.MovieCard.Title}“ е добавен в „Искам да гледам“.");
+
+    // Гледаният филм отпада от препоръките (FR-33).
+    private Task MarkWatched(RecommendationViewModel rec) =>
+        RunAsync(() => ListService.MoveAsync(rec.MovieCard.Id, ListType.Watched, null),
+                 $"„{rec.MovieCard.Title}“ е в „Гледани“ и вече няма да ви го предлагаме. Може да го оцените от страницата му.");
+
+    private async Task RunAsync<T>(Func<Task<Result<T>>> action, string successText)
+    {
+        if (busy) return; // пазим от двойно натискане
+        busy = true;
+        message = null;
+
+        try
+        {
+            var actionResult = await action();
+            if (actionResult.IsSuccess)
+            {
+                message = successText;
+                messageIsError = false;
+                await LoadAsync(); // препоръките се изчисляват наново
+            }
+            else
+            {
+                message = actionResult.Message ?? "Нещо се обърка. Опитайте отново.";
+                messageIsError = true;
+            }
+        }
+        catch (Exception)
+        {
+            message = "Нещо се обърка. Опитайте отново.";
+            messageIsError = true;
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    // ===== Помощни =====
+
+    private static int? ParseInt(object? value) =>
+        int.TryParse(value?.ToString(), out var number) ? number : null;
+
+    private bool HasError(string field) =>
+        result?.FieldErrors.ContainsKey(field) == true;
+
+    private static string Initials(string title) =>
+        string.Concat(title
+            .Split(' ', StringSplitOptions.RemoveEmptyEntries)
+            .Where(word => char.IsLetter(word[0]))
+            .Take(2)
+            .Select(word => char.ToUpper(word[0])));
+
+    private static readonly string[] Gradients =
+    [
+        "#2f5f9a, #152a45", "#9a6a2f, #45301a", "#5b3a9a, #291a45", "#9a3a62, #451a2c",
+        "#2f9a83, #15453b", "#9a3a3a, #451a1a", "#3a7d9a, #1a3845", "#6f9a2f, #31451a"
+    ];
+
+    private static string PosterBackground(int movieId) =>
+        $"background: linear-gradient(160deg, {Gradients[movieId % Gradients.Length]});";
+
+    public void Dispose()
+    {
+        loadCts?.Cancel();
+        loadCts?.Dispose();
+    }
+}

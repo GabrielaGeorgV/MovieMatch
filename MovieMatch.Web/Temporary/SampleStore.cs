@@ -14,6 +14,7 @@ internal sealed class UserData
     public Dictionary<int, int> Ratings { get; } = new();          // movieId → оценка 1–5
     public Dictionary<int, ListEntry> Lists { get; } = new();      // movieId → списък
     public Dictionary<int, UserReview> Reviews { get; } = new();   // movieId → ревю
+    public HashSet<int> PreferredGenres { get; } = new();          // любими жанрове (без повторения)
 }
 
 internal sealed class SampleStore
