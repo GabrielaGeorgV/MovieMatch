@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using MovieMatch.Application.Interfaces;
 using MovieMatch.Web.Data;
+using ApplicationUser = MovieMatch.Data.Identity.ApplicationUser;
 
 namespace MovieMatch.Web.Services;
 

@@ -8,7 +8,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Primitives;
 using MovieMatch.Web.Components.Account.Pages;
 using MovieMatch.Web.Components.Account.Pages.Manage;
-using MovieMatch.Web.Data;
+using MovieMatch.Data.Identity;
 
 namespace Microsoft.AspNetCore.Routing
 {

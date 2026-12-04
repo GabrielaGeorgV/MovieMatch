@@ -1,7 +1,10 @@
-﻿using Microsoft.AspNetCore.Identity;
+﻿
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using MovieMatch.Application.Interfaces;
+using MovieMatch.Data;
 using MovieMatch.Web.Data;
+using ApplicationUser = MovieMatch.Data.Identity.ApplicationUser;
 
 namespace MovieMatch.Web.Services;
 
@@ -9,12 +12,12 @@ public class AccountService : IAccountService
 {
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly IAccessGuard _accessGuard;
-    private readonly ApplicationDbContext _dbContext;
+    private readonly MovieMatchDbContext _dbContext;
 
     public AccountService(
         UserManager<ApplicationUser> userManager,
         IAccessGuard accessGuard,
-        ApplicationDbContext dbContext)
+        MovieMatchDbContext dbContext)
     {
         _userManager = userManager;
         _accessGuard = accessGuard;

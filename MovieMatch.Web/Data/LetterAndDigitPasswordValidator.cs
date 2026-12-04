@@ -3,11 +3,11 @@
 namespace MovieMatch.Web.Data;
 
 public class LetterAndDigitPasswordValidator
-    : IPasswordValidator<ApplicationUser>
+    : IPasswordValidator<MovieMatch.Data.Identity.ApplicationUser>
 {
     public Task<IdentityResult> ValidateAsync(
-        UserManager<ApplicationUser> manager,
-        ApplicationUser user,
+        UserManager<MovieMatch.Data.Identity.ApplicationUser> manager,
+        MovieMatch.Data.Identity.ApplicationUser user,
         string? password)
     {
         if (string.IsNullOrEmpty(password))

@@ -1,4 +1,5 @@
 ﻿using Microsoft.AspNetCore.Identity;
+//using ApplicationUser = MovieMatch.Data.Identity.ApplicationUser;
 
 namespace MovieMatch.Web.Data;
 
@@ -6,7 +7,8 @@ public static class IdentitySeeder
 {
     public static async Task SeedAsync(
         RoleManager<IdentityRole> roleManager,
-        UserManager<ApplicationUser> userManager,
+        /*UserManager<ApplicationUser> userManager*/
+        UserManager<MovieMatch.Data.Identity.ApplicationUser> userManager,
         IConfiguration configuration)
     {
         await SeedRolesAsync(roleManager);
@@ -32,7 +34,7 @@ public static class IdentitySeeder
                     "to create the initial admin account.");
             }
 
-            adminUser = new ApplicationUser
+            adminUser = new MovieMatch.Data.Identity.ApplicationUser
             {
                 UserName = adminEmail,
                 Email = adminEmail,
@@ -89,8 +91,10 @@ public static class IdentitySeeder
     }
 
     private static async Task EnsureRoleAsync(
-        UserManager<ApplicationUser> userManager,
-        ApplicationUser user,
+        //UserManager<ApplicationUser> userManager,
+        //ApplicationUser user,
+        UserManager<MovieMatch.Data.Identity.ApplicationUser> userManager,
+        MovieMatch.Data.Identity.ApplicationUser user,
         string role)
     {
         if (await userManager.IsInRoleAsync(user, role))
