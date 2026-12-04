@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using MovieMatch.Data;
 using MovieMatch.Data.Identity;
+using MovieMatch.Data.Sessions;
 using MovieMatch.Web.Components;
 using MovieMatch.Web.Components.Account;
 
@@ -40,6 +41,7 @@ var connectionString = builder.Configuration
 
 builder.Services.AddDbContextFactory<MovieMatchDbContext>(options =>
     options.UseSqlServer(connectionString));
+builder.Services.AddScoped<IDataSessionFactory, EfDataSessionFactory>();
 
 builder.Services.AddDatabaseDeveloperPageExceptionFilter();
 
