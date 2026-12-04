@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.UI.Services;
-using MovieMatch.Web.Data;
+using MovieMatch.Data.Identity;
 
 namespace MovieMatch.Web.Components.Account
 {

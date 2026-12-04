@@ -1,5 +1,5 @@
 using Microsoft.AspNetCore.Identity;
-using MovieMatch.Web.Data;
+using MovieMatch.Data.Identity;
 
 namespace MovieMatch.Web.Components.Account
 {
