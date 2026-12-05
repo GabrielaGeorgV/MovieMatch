@@ -4,5 +4,7 @@ namespace MovieMatch.Data.Repositories;
 
 public interface IMovieRepository
 {
+    Task<MovieDataPage> SearchAsync(MovieFilter filter, CancellationToken cancellationToken = default);
+
     Task<Movie?> FindAsync(int movieId, CancellationToken cancellationToken = default);
 }

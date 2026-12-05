@@ -1,10 +1,86 @@
 using MovieMatch.Application.Common;
+using MovieMatch.Data.Repositories;
 using MovieMatch.Data.Sessions;
 
 namespace MovieMatch.Application.Movies;
 
 public sealed class MovieService(IDataSessionFactory sessionFactory) : IMovieService
 {
+    public async Task<Result<PagedResult<MovieCardViewModel>>> GetMoviesAsync(
+        MovieSearchQuery query,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+
+        if (query.Page < 1)
+        {
+            return Result<PagedResult<MovieCardViewModel>>.ValidationError(
+                "Номерът на страницата трябва да е положително число.");
+        }
+
+        if (query.GenreId is <= 0 || query.LanguageId is <= 0)
+        {
+            return Result<PagedResult<MovieCardViewModel>>.ValidationError(
+                "Идентификаторите на жанра и езика трябва да са положителни числа.");
+        }
+
+        var maxYear = DateTime.UtcNow.Year + 2;
+        if (query.YearFrom is < 1888 || query.YearFrom > maxYear
+            || query.YearTo is < 1888 || query.YearTo > maxYear
+            || query.YearFrom > query.YearTo)
+        {
+            return Result<PagedResult<MovieCardViewModel>>.ValidationError(
+                $"Избери валиден период между 1888 и {maxYear} г.");
+        }
+
+        if (query.MaxDuration is < 1 or > 600)
+        {
+            return Result<PagedResult<MovieCardViewModel>>.ValidationError(
+                "Максималната продължителност трябва да е между 1 и 600 минути.");
+        }
+
+        MovieSearchOrder? sort = query.Sort switch
+        {
+            MovieSort.Title => MovieSearchOrder.Title,
+            MovieSort.Year => MovieSearchOrder.Year,
+            MovieSort.Rating => MovieSearchOrder.Rating,
+            MovieSort.Duration => MovieSearchOrder.Duration,
+            _ => null
+        };
+
+        if (sort is null)
+        {
+            return Result<PagedResult<MovieCardViewModel>>.ValidationError(
+                "Избери валиден критерий за сортиране.");
+        }
+
+        var filter = new MovieFilter(
+            query.Title?.Trim(),
+            query.GenreId,
+            query.LanguageId,
+            query.YearFrom,
+            query.YearTo,
+            query.MaxDuration,
+            sort.Value,
+            query.Descending,
+            query.Page,
+            MovieSearchQuery.PageSize);
+
+        await using var session = await sessionFactory.CreateAsync(cancellationToken);
+        var page = await session.Movies.SearchAsync(filter, cancellationToken);
+        var items = page.Items.Select(movie => new MovieCardViewModel(
+            movie.Id,
+            movie.Title,
+            movie.ReleaseYear,
+            movie.DurationMinutes,
+            movie.Genres,
+            movie.PosterUrl,
+            movie.AverageRating)).ToArray();
+
+        return Result<PagedResult<MovieCardViewModel>>.Success(
+            new PagedResult<MovieCardViewModel>(items, page.TotalCount, filter.Page, filter.PageSize));
+    }
+
     public async Task<Result<MovieDetailsViewModel>> GetMovieAsync(
         int movieId,
         CancellationToken cancellationToken = default)

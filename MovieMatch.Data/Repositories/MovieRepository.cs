@@ -5,6 +5,102 @@ namespace MovieMatch.Data.Repositories;
 
 internal sealed class MovieRepository(ApplicationDbContext context) : IMovieRepository
 {
+    public async Task<MovieDataPage> SearchAsync(
+        MovieFilter filter,
+        CancellationToken cancellationToken = default)
+    {
+        var movies = context.Movies.AsNoTracking();
+
+        if (!string.IsNullOrEmpty(filter.Title))
+        {
+            var title = filter.Title;
+            movies = movies.Where(movie => movie.Title.Contains(title));
+        }
+
+        if (filter.GenreId is int genreId)
+        {
+            movies = movies.Where(movie => movie.MovieGenres.Any(link => link.GenreId == genreId));
+        }
+
+        if (filter.LanguageId is int languageId)
+        {
+            movies = movies.Where(movie => movie.MovieLanguages.Any(link => link.LanguageId == languageId));
+        }
+
+        if (filter.YearFrom is int yearFrom)
+        {
+            movies = movies.Where(movie => movie.ReleaseYear >= yearFrom);
+        }
+
+        if (filter.YearTo is int yearTo)
+        {
+            movies = movies.Where(movie => movie.ReleaseYear <= yearTo);
+        }
+
+        if (filter.MaxDuration is int maxDuration)
+        {
+            movies = movies.Where(movie => movie.DurationMinutes <= maxDuration);
+        }
+
+        var totalCount = await movies.CountAsync(cancellationToken);
+        var offset = ((long)filter.Page - 1) * filter.PageSize;
+        if (offset >= totalCount)
+        {
+            return new MovieDataPage([], totalCount);
+        }
+
+        var averages = context.Ratings
+            .GroupBy(rating => rating.MovieId)
+            .Select(group => new
+            {
+                MovieId = group.Key,
+                AverageRating = group.Average(rating => (double?)rating.Value)
+            });
+
+        var results =
+            from movie in movies
+            join average in averages on movie.Id equals average.MovieId into movieAverages
+            from average in movieAverages.DefaultIfEmpty()
+            select new { Movie = movie, average.AverageRating };
+
+        var ordered = (filter.Sort, filter.Descending) switch
+        {
+            (MovieSearchOrder.Title, false) => results.OrderBy(item => item.Movie.Title),
+            (MovieSearchOrder.Title, true) => results.OrderByDescending(item => item.Movie.Title),
+            (MovieSearchOrder.Year, false) => results.OrderBy(item => item.Movie.ReleaseYear),
+            (MovieSearchOrder.Year, true) => results.OrderByDescending(item => item.Movie.ReleaseYear),
+            (MovieSearchOrder.Duration, false) => results.OrderBy(item => item.Movie.DurationMinutes),
+            (MovieSearchOrder.Duration, true) => results.OrderByDescending(item => item.Movie.DurationMinutes),
+            (MovieSearchOrder.Rating, false) => results
+                .OrderBy(item => item.AverageRating == null)
+                .ThenBy(item => item.AverageRating),
+            (MovieSearchOrder.Rating, true) => results
+                .OrderBy(item => item.AverageRating == null)
+                .ThenByDescending(item => item.AverageRating),
+            _ => throw new ArgumentOutOfRangeException(nameof(filter), filter.Sort, "Unknown movie sort order.")
+        };
+
+        var items = await ordered
+            .ThenBy(item => item.Movie.Id)
+            .Skip((int)offset)
+            .Take(filter.PageSize)
+            .Select(item => new MovieCardData(
+                item.Movie.Id,
+                item.Movie.Title,
+                item.Movie.ReleaseYear,
+                item.Movie.DurationMinutes,
+                item.Movie.MovieGenres
+                    .OrderBy(link => link.Genre.Name)
+                    .ThenBy(link => link.GenreId)
+                    .Select(link => link.Genre.Name)
+                    .ToArray(),
+                item.Movie.PosterUrl,
+                item.AverageRating))
+            .ToListAsync(cancellationToken);
+
+        return new MovieDataPage(items, totalCount);
+    }
+
     public Task<Movie?> FindAsync(int movieId, CancellationToken cancellationToken = default)
     {
         return context.Movies
