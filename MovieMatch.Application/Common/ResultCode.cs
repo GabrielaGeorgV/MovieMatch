@@ -4,5 +4,7 @@ public enum ResultCode
 {
     Success,
     ValidationError,
-    NotFound
+    NotFound,
+    Unauthenticated,
+    Conflict
 }

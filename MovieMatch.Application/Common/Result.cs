@@ -20,4 +20,9 @@ public sealed class Result<T>
         new(default, ResultCode.ValidationError, message);
 
     public static Result<T> NotFound(string message) => new(default, ResultCode.NotFound, message);
+
+    public static Result<T> Unauthenticated(string message) =>
+        new(default, ResultCode.Unauthenticated, message);
+
+    public static Result<T> Conflict(string message) => new(default, ResultCode.Conflict, message);
 }
