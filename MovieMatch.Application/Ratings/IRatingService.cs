@@ -8,4 +8,6 @@ public interface IRatingService
         int movieId,
         int value,
         CancellationToken cancellationToken = default);
+
+    Task<Result<bool>> DeleteAsync(int movieId, CancellationToken cancellationToken = default);
 }
