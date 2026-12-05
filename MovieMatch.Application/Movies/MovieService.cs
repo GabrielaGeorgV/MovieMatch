@@ -115,14 +115,11 @@ public sealed class MovieService(IDataSessionFactory sessionFactory) : IMovieSer
             .ToArray();
 
         var reviews = feedback.Reviews
-            .Select(review => new MovieReviewViewModel(
+            .Select(review => MovieReviewViewModel.FromStoredReview(
                 review.Id,
-                "Потребител",
-                DateTime.SpecifyKind(review.CreatedAtUtc, DateTimeKind.Utc),
-                review.UpdatedAtUtc is DateTime updatedAt
-                    ? DateTime.SpecifyKind(updatedAt, DateTimeKind.Utc)
-                    : null,
-                review.Text))
+                review.Text,
+                review.CreatedAtUtc,
+                review.UpdatedAtUtc))
             .ToArray();
 
         return Result<MovieDetailsViewModel>.Success(new MovieDetailsViewModel(

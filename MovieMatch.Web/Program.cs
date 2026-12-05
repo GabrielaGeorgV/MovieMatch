@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using MovieMatch.Application.Interfaces;
 using MovieMatch.Application.Movies;
 using MovieMatch.Application.Ratings;
+using MovieMatch.Application.Reviews;
 using MovieMatch.Data;
 using MovieMatch.Data.Identity;
 using MovieMatch.Data.Sessions;
@@ -50,6 +51,7 @@ builder.Services.AddScoped<IDataSessionFactory, EfDataSessionFactory>();
 builder.Services.AddScoped<IMovieService, MovieService>();
 builder.Services.AddScoped<ICurrentUser, BlazorCurrentUser>();
 builder.Services.AddScoped<IRatingService, RatingService>();
+builder.Services.AddScoped<IReviewService, ReviewService>();
 builder.Services.AddDatabaseDeveloperPageExceptionFilter();
 
 // Identity.

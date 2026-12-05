@@ -14,6 +14,8 @@ internal sealed class EfDataSession(ApplicationDbContext context) : IDataSession
 
     public IListRepository Lists { get; } = new ListRepository(context);
 
+    public IReviewRepository Reviews { get; } = new ReviewRepository(context);
+
     public async Task SaveChangesAsync(CancellationToken cancellationToken = default)
     {
         try

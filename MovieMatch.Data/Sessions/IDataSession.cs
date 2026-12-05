@@ -12,5 +12,7 @@ public interface IDataSession : IAsyncDisposable
 
     IListRepository Lists { get; }
 
+    IReviewRepository Reviews { get; }
+
     Task SaveChangesAsync(CancellationToken cancellationToken = default);
 }
