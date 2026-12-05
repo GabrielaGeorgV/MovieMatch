@@ -17,6 +17,8 @@ internal sealed class RatingRepository(ApplicationDbContext context) : IRatingRe
 
     public void Add(Rating rating) => context.Ratings.Add(rating);
 
+    public void Remove(Rating rating) => context.Ratings.Remove(rating);
+
     public void SetValue(Rating rating, int value, DateTime updatedAtUtc)
     {
         rating.Value = value;

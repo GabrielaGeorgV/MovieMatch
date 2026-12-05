@@ -88,4 +88,41 @@ public sealed class RatingService(IDataSessionFactory sessionFactory, ICurrentUs
             summary.RatingCount,
             ListType.Watched));
     }
+
+    public async Task<Result<bool>> DeleteAsync(
+        int movieId,
+        CancellationToken cancellationToken = default)
+    {
+        var userId = await currentUser.GetUserIdAsync(cancellationToken);
+        if (string.IsNullOrEmpty(userId))
+        {
+            return Result<bool>.Unauthenticated("Влез в профила си, за да изтриеш своя оценка.");
+        }
+
+        if (movieId <= 0)
+        {
+            return Result<bool>.ValidationError(
+                "Идентификаторът на филма трябва да е положително число.");
+        }
+
+        await using var session = await sessionFactory.CreateAsync(cancellationToken);
+        var rating = await session.Ratings.FindAsync(userId, movieId, cancellationToken);
+        if (rating is null)
+        {
+            return Result<bool>.NotFound("Нямаш оценка за този филм.");
+        }
+
+        session.Ratings.Remove(rating);
+        try
+        {
+            await session.SaveChangesAsync(cancellationToken);
+        }
+        catch (DataWriteConflictException)
+        {
+            return Result<bool>.Conflict(
+                "Оценката е променена. Обнови страницата и опитай отново.");
+        }
+
+        return Result<bool>.Success(true);
+    }
 }
