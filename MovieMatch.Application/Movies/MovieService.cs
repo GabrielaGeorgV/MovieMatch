@@ -93,8 +93,11 @@ public sealed class MovieService(IDataSessionFactory sessionFactory) : IMovieSer
 
         await using var session = await sessionFactory.CreateAsync(cancellationToken);
         var movie = await session.Movies.FindAsync(movieId, cancellationToken);
+        var feedback = movie is null
+            ? null
+            : await session.Movies.GetPublicFeedbackAsync(movieId, cancellationToken);
 
-        if (movie is null)
+        if (movie is null || feedback is null)
         {
             return Result<MovieDetailsViewModel>.NotFound("Филмът не е намерен.");
         }
@@ -111,6 +114,17 @@ public sealed class MovieService(IDataSessionFactory sessionFactory) : IMovieSer
             .Select(link => new MovieLookupViewModel(link.LanguageId, link.Language.Name))
             .ToArray();
 
+        var reviews = feedback.Reviews
+            .Select(review => new MovieReviewViewModel(
+                review.Id,
+                "Потребител",
+                DateTime.SpecifyKind(review.CreatedAtUtc, DateTimeKind.Utc),
+                review.UpdatedAtUtc is DateTime updatedAt
+                    ? DateTime.SpecifyKind(updatedAt, DateTimeKind.Utc)
+                    : null,
+                review.Text))
+            .ToArray();
+
         return Result<MovieDetailsViewModel>.Success(new MovieDetailsViewModel(
             movie.Id,
             movie.Title,
@@ -119,6 +133,9 @@ public sealed class MovieService(IDataSessionFactory sessionFactory) : IMovieSer
             movie.Description,
             movie.PosterUrl,
             genres,
-            languages));
+            languages,
+            feedback.AverageRating,
+            feedback.RatingCount,
+            reviews));
     }
 }

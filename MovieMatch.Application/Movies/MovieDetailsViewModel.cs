@@ -8,4 +8,7 @@ public sealed record MovieDetailsViewModel(
     string? Description,
     string? PosterUrl,
     IReadOnlyList<MovieLookupViewModel> Genres,
-    IReadOnlyList<MovieLookupViewModel> Languages);
+    IReadOnlyList<MovieLookupViewModel> Languages,
+    double? AverageRating,
+    int RatingCount,
+    IReadOnlyList<MovieReviewViewModel> Reviews);

@@ -112,4 +112,29 @@ internal sealed class MovieRepository(ApplicationDbContext context) : IMovieRepo
             .AsSingleQuery()
             .SingleOrDefaultAsync(movie => movie.Id == movieId, cancellationToken);
     }
+
+    public Task<MoviePublicFeedbackData?> GetPublicFeedbackAsync(
+        int movieId,
+        CancellationToken cancellationToken = default)
+    {
+        return context.Movies
+            .AsNoTracking()
+            .Where(movie => movie.Id == movieId)
+            .Select(movie => new MoviePublicFeedbackData(
+                context.Ratings
+                    .Where(rating => rating.MovieId == movie.Id)
+                    .Average(rating => (double?)rating.Value),
+                context.Ratings.Count(rating => rating.MovieId == movie.Id),
+                context.Reviews
+                    .Where(review => review.MovieId == movie.Id)
+                    .OrderByDescending(review => review.CreatedAtUtc)
+                    .ThenByDescending(review => review.Id)
+                    .Select(review => new MovieReviewData(
+                        review.Id,
+                        review.Text,
+                        review.CreatedAtUtc,
+                        review.UpdatedAtUtc))
+                    .ToArray()))
+            .SingleOrDefaultAsync(cancellationToken);
+    }
 }
