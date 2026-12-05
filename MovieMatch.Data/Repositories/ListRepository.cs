@@ -22,4 +22,13 @@ internal sealed class ListRepository(ApplicationDbContext context) : IListReposi
         item.ListType = ListType.Watched;
         context.Entry(item).Property(entry => entry.ListType).IsModified = true;
     }
+
+    public void SetState(WatchlistItem item, ListType type, DateOnly? watchedAt)
+    {
+        item.ListType = type;
+        item.WatchedAt = watchedAt;
+        var entry = context.Entry(item);
+        entry.Property(value => value.ListType).IsModified = true;
+        entry.Property(value => value.WatchedAt).IsModified = true;
+    }
 }

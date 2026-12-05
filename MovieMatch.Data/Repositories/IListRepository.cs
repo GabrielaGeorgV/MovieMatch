@@ -9,4 +9,6 @@ public interface IListRepository
     void Add(WatchlistItem item);
 
     void MarkWatched(WatchlistItem item);
+
+    void SetState(WatchlistItem item, ListType type, DateOnly? watchedAt);
 }
