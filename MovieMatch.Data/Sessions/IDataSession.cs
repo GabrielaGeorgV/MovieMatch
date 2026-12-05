@@ -23,4 +23,9 @@ public interface IDataSession : IAsyncDisposable
         IsolationLevel isolationLevel,
         Func<CancellationToken, Task> stageChanges,
         CancellationToken cancellationToken = default);
+
+    Task<T> ExecuteInTransactionAsync<T>(
+        IsolationLevel isolationLevel,
+        Func<CancellationToken, Task<T>> operation,
+        CancellationToken cancellationToken = default);
 }

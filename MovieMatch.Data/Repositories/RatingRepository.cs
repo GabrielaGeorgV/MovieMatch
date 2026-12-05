@@ -15,6 +15,19 @@ internal sealed class RatingRepository(ApplicationDbContext context) : IRatingRe
             cancellationToken);
     }
 
+    public async Task<IReadOnlyList<RatedMovieGenresData>> GetHighRatingsAsync(
+        string userId,
+        CancellationToken cancellationToken = default)
+    {
+        return await context.Ratings
+            .AsNoTracking()
+            .Where(rating => rating.UserId == userId && (rating.Value == 4 || rating.Value == 5))
+            .Select(rating => new RatedMovieGenresData(
+                rating.Value,
+                rating.Movie.MovieGenres.Select(link => link.GenreId).ToArray()))
+            .ToListAsync(cancellationToken);
+    }
+
     public void Add(Rating rating) => context.Ratings.Add(rating);
 
     public void Remove(Rating rating) => context.Ratings.Remove(rating);
