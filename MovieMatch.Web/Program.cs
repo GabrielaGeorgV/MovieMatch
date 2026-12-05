@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using MovieMatch.Application.Interfaces;
+using MovieMatch.Application.Lists;
 using MovieMatch.Application.Movies;
 using MovieMatch.Application.Ratings;
 using MovieMatch.Application.Reviews;
@@ -52,6 +53,7 @@ builder.Services.AddScoped<IMovieService, MovieService>();
 builder.Services.AddScoped<ICurrentUser, BlazorCurrentUser>();
 builder.Services.AddScoped<IRatingService, RatingService>();
 builder.Services.AddScoped<IReviewService, ReviewService>();
+builder.Services.AddScoped<IListService, ListService>();
 builder.Services.AddDatabaseDeveloperPageExceptionFilter();
 
 // Identity.
