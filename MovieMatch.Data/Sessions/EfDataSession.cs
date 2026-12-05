@@ -1,3 +1,4 @@
+using System.Data;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using MovieMatch.Data.Repositories;
@@ -16,6 +17,8 @@ internal sealed class EfDataSession(ApplicationDbContext context) : IDataSession
 
     public IReviewRepository Reviews { get; } = new ReviewRepository(context);
 
+    public IPreferenceRepository Preferences { get; } = new PreferenceRepository(context);
+
     public async Task SaveChangesAsync(CancellationToken cancellationToken = default)
     {
         try
@@ -26,8 +29,27 @@ internal sealed class EfDataSession(ApplicationDbContext context) : IDataSession
         {
             throw new DataWriteConflictException(exception);
         }
-        catch (DbUpdateException exception) when (exception.InnerException is SqlException
-            { Number: 2601 or 2627 or 547 or 1205 })
+        catch (Exception exception) when (IsSqlWriteConflict(exception))
+        {
+            throw new DataWriteConflictException(exception);
+        }
+    }
+
+    public async Task SaveChangesInTransactionAsync(
+        IsolationLevel isolationLevel,
+        Func<CancellationToken, Task> stageChanges,
+        CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            await using var transaction = await context.Database.BeginTransactionAsync(
+                isolationLevel,
+                cancellationToken);
+            await stageChanges(cancellationToken);
+            await SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+        }
+        catch (Exception exception) when (IsSqlWriteConflict(exception))
         {
             throw new DataWriteConflictException(exception);
         }
@@ -36,5 +58,21 @@ internal sealed class EfDataSession(ApplicationDbContext context) : IDataSession
     public ValueTask DisposeAsync()
     {
         return context.DisposeAsync();
+    }
+
+    private static bool IsSqlWriteConflict(Exception exception)
+    {
+        // SQL Server's EF execution strategy wraps transient errors in InvalidOperationException.
+        if (exception is InvalidOperationException { InnerException: { } executionError })
+        {
+            exception = executionError;
+        }
+
+        if (exception is DbUpdateException { InnerException: { } updateError })
+        {
+            exception = updateError;
+        }
+
+        return exception is SqlException { Number: 2601 or 2627 or 547 or 1205 or 1222 };
     }
 }
