@@ -113,6 +113,11 @@ internal sealed class MovieRepository(ApplicationDbContext context) : IMovieRepo
             .SingleOrDefaultAsync(movie => movie.Id == movieId, cancellationToken);
     }
 
+    public Task<bool> ExistsAsync(int movieId, CancellationToken cancellationToken = default)
+    {
+        return context.Movies.AnyAsync(movie => movie.Id == movieId, cancellationToken);
+    }
+
     public Task<MoviePublicFeedbackData?> GetPublicFeedbackAsync(
         int movieId,
         CancellationToken cancellationToken = default)

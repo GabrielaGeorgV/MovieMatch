@@ -1,12 +1,15 @@
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using MovieMatch.Application.Interfaces;
 using MovieMatch.Application.Movies;
+using MovieMatch.Application.Ratings;
 using MovieMatch.Data;
 using MovieMatch.Data.Identity;
 using MovieMatch.Data.Sessions;
 using MovieMatch.Web.Components;
 using MovieMatch.Web.Components.Account;
+using MovieMatch.Web.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -45,6 +48,8 @@ builder.Services.AddDbContextFactory<ApplicationDbContext>(options =>
 
 builder.Services.AddScoped<IDataSessionFactory, EfDataSessionFactory>();
 builder.Services.AddScoped<IMovieService, MovieService>();
+builder.Services.AddScoped<ICurrentUser, BlazorCurrentUser>();
+builder.Services.AddScoped<IRatingService, RatingService>();
 builder.Services.AddDatabaseDeveloperPageExceptionFilter();
 
 // Identity.
