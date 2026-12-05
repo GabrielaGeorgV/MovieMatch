@@ -8,6 +8,9 @@ public class GenreConfiguration : IEntityTypeConfiguration<Genre>
 {
     public void Configure(EntityTypeBuilder<Genre> builder)
     {
+        builder.ToTable("Genres", t =>
+            t.HasCheckConstraint("CK_Genres_Name", "LEN(LTRIM(RTRIM([Name]))) BETWEEN 1 AND 50"));
+
         builder.Property(g => g.Name)
             .IsRequired()
             .HasMaxLength(50)

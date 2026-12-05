@@ -10,6 +10,7 @@ public class MovieConfiguration : IEntityTypeConfiguration<Movie>
     {
         builder.ToTable("Movies", t =>
         {
+            t.HasCheckConstraint("CK_Movies_Title", "LEN(LTRIM(RTRIM([Title]))) BETWEEN 1 AND 200");
             t.HasCheckConstraint("CK_Movies_ReleaseYear", "[ReleaseYear] >= 1888");
             t.HasCheckConstraint("CK_Movies_DurationMinutes", "[DurationMinutes] BETWEEN 1 AND 600");
         });
