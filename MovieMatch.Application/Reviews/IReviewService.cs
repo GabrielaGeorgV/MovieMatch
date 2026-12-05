@@ -9,4 +9,6 @@ public interface IReviewService
         int movieId,
         string? content,
         CancellationToken cancellationToken = default);
+
+    Task<Result<bool>> DeleteAsync(int movieId, CancellationToken cancellationToken = default);
 }

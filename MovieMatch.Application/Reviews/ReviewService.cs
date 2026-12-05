@@ -73,4 +73,41 @@ public sealed class ReviewService(IDataSessionFactory sessionFactory, ICurrentUs
             review.CreatedAtUtc,
             review.UpdatedAtUtc));
     }
+
+    public async Task<Result<bool>> DeleteAsync(
+        int movieId,
+        CancellationToken cancellationToken = default)
+    {
+        var userId = await currentUser.GetUserIdAsync(cancellationToken);
+        if (string.IsNullOrEmpty(userId))
+        {
+            return Result<bool>.Unauthenticated("Влез в профила си, за да изтриеш свое ревю.");
+        }
+
+        if (movieId <= 0)
+        {
+            return Result<bool>.ValidationError(
+                "Идентификаторът на филма трябва да е положително число.");
+        }
+
+        await using var session = await sessionFactory.CreateAsync(cancellationToken);
+        var review = await session.Reviews.FindAsync(userId, movieId, cancellationToken);
+        if (review is null)
+        {
+            return Result<bool>.NotFound("Нямаш ревю за този филм.");
+        }
+
+        session.Reviews.Remove(review);
+        try
+        {
+            await session.SaveChangesAsync(cancellationToken);
+        }
+        catch (DataWriteConflictException)
+        {
+            return Result<bool>.Conflict(
+                "Данните за ревюто са променени. Обнови страницата и опитай отново.");
+        }
+
+        return Result<bool>.Success(true);
+    }
 }

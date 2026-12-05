@@ -16,4 +16,6 @@ internal sealed class ReviewRepository(ApplicationDbContext context) : IReviewRe
     }
 
     public void Add(Review review) => context.Reviews.Add(review);
+
+    public void Remove(Review review) => context.Reviews.Remove(review);
 }
