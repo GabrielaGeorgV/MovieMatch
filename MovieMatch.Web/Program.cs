@@ -1,8 +1,10 @@
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using MovieMatch.Application.Movies;
 using MovieMatch.Data;
 using MovieMatch.Data.Identity;
+using MovieMatch.Data.Sessions;
 using MovieMatch.Web.Components;
 using MovieMatch.Web.Components.Account;
 
@@ -24,8 +26,10 @@ builder.Services.AddAuthentication(options =>
     .AddIdentityCookies();
 
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection") ?? throw new InvalidOperationException("Connection string 'DefaultConnection' not found.");
-builder.Services.AddDbContext<ApplicationDbContext>(options =>
+builder.Services.AddDbContextFactory<ApplicationDbContext>(options =>
     options.UseSqlServer(connectionString));
+builder.Services.AddScoped<IDataSessionFactory, EfDataSessionFactory>();
+builder.Services.AddScoped<IMovieService, MovieService>();
 builder.Services.AddDatabaseDeveloperPageExceptionFilter();
 
 builder.Services.AddIdentityCore<ApplicationUser>(options =>
