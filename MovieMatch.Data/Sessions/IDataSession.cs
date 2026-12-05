@@ -1,3 +1,4 @@
+using System.Data;
 using MovieMatch.Data.Repositories;
 
 namespace MovieMatch.Data.Sessions;
@@ -14,5 +15,12 @@ public interface IDataSession : IAsyncDisposable
 
     IReviewRepository Reviews { get; }
 
+    IPreferenceRepository Preferences { get; }
+
     Task SaveChangesAsync(CancellationToken cancellationToken = default);
+
+    Task SaveChangesInTransactionAsync(
+        IsolationLevel isolationLevel,
+        Func<CancellationToken, Task> stageChanges,
+        CancellationToken cancellationToken = default);
 }
