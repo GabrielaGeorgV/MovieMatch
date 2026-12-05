@@ -12,7 +12,7 @@ using MovieMatch.Data;
 namespace MovieMatch.Data.Migrations
 {
     [DbContext(typeof(ApplicationDbContext))]
-    [Migration("20261203163114_InitialCreate")]
+    [Migration("20261205214046_InitialCreate")]
     partial class InitialCreate
     {
         /// <inheritdoc />
@@ -20,7 +20,7 @@ namespace MovieMatch.Data.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.10")
+                .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -184,7 +184,9 @@ namespace MovieMatch.Data.Migrations
                         .HasColumnType("datetimeoffset");
 
                     b.Property<bool>("MustChangePassword")
-                        .HasColumnType("bit");
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
 
                     b.Property<string>("NormalizedEmail")
                         .HasMaxLength(256)
@@ -247,7 +249,10 @@ namespace MovieMatch.Data.Migrations
                     b.HasIndex("Name")
                         .IsUnique();
 
-                    b.ToTable("Genres");
+                    b.ToTable("Genres", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Genres_Name", "LEN(LTRIM(RTRIM([Name]))) BETWEEN 1 AND 50");
+                        });
                 });
 
             modelBuilder.Entity("MovieMatch.Domain.Entities.Language", b =>
@@ -265,7 +270,10 @@ namespace MovieMatch.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("Languages");
+                    b.ToTable("Languages", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Languages_Name", "LEN(LTRIM(RTRIM([Name]))) BETWEEN 1 AND 50");
+                        });
                 });
 
             modelBuilder.Entity("MovieMatch.Domain.Entities.Movie", b =>
@@ -321,6 +329,8 @@ namespace MovieMatch.Data.Migrations
                             t.HasCheckConstraint("CK_Movies_DurationMinutes", "[DurationMinutes] BETWEEN 1 AND 600");
 
                             t.HasCheckConstraint("CK_Movies_ReleaseYear", "[ReleaseYear] >= 1888");
+
+                            t.HasCheckConstraint("CK_Movies_Title", "LEN(LTRIM(RTRIM([Title]))) BETWEEN 1 AND 200");
                         });
                 });
 
@@ -428,7 +438,10 @@ namespace MovieMatch.Data.Migrations
                     b.HasIndex("UserId", "MovieId")
                         .IsUnique();
 
-                    b.ToTable("Reviews");
+                    b.ToTable("Reviews", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Reviews_Text", "LEN(LTRIM(RTRIM([Text]))) BETWEEN 1 AND 2000");
+                        });
                 });
 
             modelBuilder.Entity("MovieMatch.Domain.Entities.UserPreferredGenre", b =>

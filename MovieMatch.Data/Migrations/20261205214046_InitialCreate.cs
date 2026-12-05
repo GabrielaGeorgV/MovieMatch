@@ -30,7 +30,7 @@ namespace MovieMatch.Data.Migrations
                 columns: table => new
                 {
                     Id = table.Column<string>(type: "nvarchar(450)", nullable: false),
-                    MustChangePassword = table.Column<bool>(type: "bit", nullable: false),
+                    MustChangePassword = table.Column<bool>(type: "bit", nullable: false, defaultValue: false),
                     UserName = table.Column<string>(type: "nvarchar(256)", maxLength: 256, nullable: true),
                     NormalizedUserName = table.Column<string>(type: "nvarchar(256)", maxLength: 256, nullable: true),
                     Email = table.Column<string>(type: "nvarchar(256)", maxLength: 256, nullable: true),
@@ -62,6 +62,7 @@ namespace MovieMatch.Data.Migrations
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_Genres", x => x.Id);
+                    table.CheckConstraint("CK_Genres_Name", "LEN(LTRIM(RTRIM([Name]))) BETWEEN 1 AND 50");
                 });
 
             migrationBuilder.CreateTable(
@@ -75,6 +76,7 @@ namespace MovieMatch.Data.Migrations
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_Languages", x => x.Id);
+                    table.CheckConstraint("CK_Languages_Name", "LEN(LTRIM(RTRIM([Name]))) BETWEEN 1 AND 50");
                 });
 
             migrationBuilder.CreateTable(
@@ -96,6 +98,7 @@ namespace MovieMatch.Data.Migrations
                     table.PrimaryKey("PK_Movies", x => x.Id);
                     table.CheckConstraint("CK_Movies_DurationMinutes", "[DurationMinutes] BETWEEN 1 AND 600");
                     table.CheckConstraint("CK_Movies_ReleaseYear", "[ReleaseYear] >= 1888");
+                    table.CheckConstraint("CK_Movies_Title", "LEN(LTRIM(RTRIM([Title]))) BETWEEN 1 AND 200");
                 });
 
             migrationBuilder.CreateTable(
@@ -323,6 +326,7 @@ namespace MovieMatch.Data.Migrations
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_Reviews", x => x.Id);
+                    table.CheckConstraint("CK_Reviews_Text", "LEN(LTRIM(RTRIM([Text]))) BETWEEN 1 AND 2000");
                     table.ForeignKey(
                         name: "FK_Reviews_AspNetUsers_UserId",
                         column: x => x.UserId,
