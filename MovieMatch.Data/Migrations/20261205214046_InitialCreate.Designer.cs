@@ -230,7 +230,7 @@ namespace MovieMatch.Data.Migrations
                     b.ToTable("AspNetUsers", (string)null);
                 });
 
-            modelBuilder.Entity("MovieMatch.Domain.Entities.Genre", b =>
+            modelBuilder.Entity("MovieMatch.Data.Entities.Genre", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -255,7 +255,7 @@ namespace MovieMatch.Data.Migrations
                         });
                 });
 
-            modelBuilder.Entity("MovieMatch.Domain.Entities.Language", b =>
+            modelBuilder.Entity("MovieMatch.Data.Entities.Language", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -276,7 +276,7 @@ namespace MovieMatch.Data.Migrations
                         });
                 });
 
-            modelBuilder.Entity("MovieMatch.Domain.Entities.Movie", b =>
+            modelBuilder.Entity("MovieMatch.Data.Entities.Movie", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -334,7 +334,7 @@ namespace MovieMatch.Data.Migrations
                         });
                 });
 
-            modelBuilder.Entity("MovieMatch.Domain.Entities.MovieGenre", b =>
+            modelBuilder.Entity("MovieMatch.Data.Entities.MovieGenre", b =>
                 {
                     b.Property<int>("MovieId")
                         .HasColumnType("int");
@@ -349,7 +349,7 @@ namespace MovieMatch.Data.Migrations
                     b.ToTable("MovieGenres");
                 });
 
-            modelBuilder.Entity("MovieMatch.Domain.Entities.MovieLanguage", b =>
+            modelBuilder.Entity("MovieMatch.Data.Entities.MovieLanguage", b =>
                 {
                     b.Property<int>("MovieId")
                         .HasColumnType("int");
@@ -364,7 +364,7 @@ namespace MovieMatch.Data.Migrations
                     b.ToTable("MovieLanguages");
                 });
 
-            modelBuilder.Entity("MovieMatch.Domain.Entities.Rating", b =>
+            modelBuilder.Entity("MovieMatch.Data.Entities.Rating", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -404,7 +404,7 @@ namespace MovieMatch.Data.Migrations
                         });
                 });
 
-            modelBuilder.Entity("MovieMatch.Domain.Entities.Review", b =>
+            modelBuilder.Entity("MovieMatch.Data.Entities.Review", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -444,7 +444,7 @@ namespace MovieMatch.Data.Migrations
                         });
                 });
 
-            modelBuilder.Entity("MovieMatch.Domain.Entities.UserPreferredGenre", b =>
+            modelBuilder.Entity("MovieMatch.Data.Entities.UserPreferredGenre", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -470,7 +470,7 @@ namespace MovieMatch.Data.Migrations
                     b.ToTable("UserPreferredGenres");
                 });
 
-            modelBuilder.Entity("MovieMatch.Domain.Entities.WatchlistItem", b =>
+            modelBuilder.Entity("MovieMatch.Data.Entities.WatchlistItem", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -561,15 +561,15 @@ namespace MovieMatch.Data.Migrations
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("MovieMatch.Domain.Entities.MovieGenre", b =>
+            modelBuilder.Entity("MovieMatch.Data.Entities.MovieGenre", b =>
                 {
-                    b.HasOne("MovieMatch.Domain.Entities.Genre", "Genre")
+                    b.HasOne("MovieMatch.Data.Entities.Genre", "Genre")
                         .WithMany("MovieGenres")
                         .HasForeignKey("GenreId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("MovieMatch.Domain.Entities.Movie", "Movie")
+                    b.HasOne("MovieMatch.Data.Entities.Movie", "Movie")
                         .WithMany("MovieGenres")
                         .HasForeignKey("MovieId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -580,15 +580,15 @@ namespace MovieMatch.Data.Migrations
                     b.Navigation("Movie");
                 });
 
-            modelBuilder.Entity("MovieMatch.Domain.Entities.MovieLanguage", b =>
+            modelBuilder.Entity("MovieMatch.Data.Entities.MovieLanguage", b =>
                 {
-                    b.HasOne("MovieMatch.Domain.Entities.Language", "Language")
+                    b.HasOne("MovieMatch.Data.Entities.Language", "Language")
                         .WithMany("MovieLanguages")
                         .HasForeignKey("LanguageId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("MovieMatch.Domain.Entities.Movie", "Movie")
+                    b.HasOne("MovieMatch.Data.Entities.Movie", "Movie")
                         .WithMany("MovieLanguages")
                         .HasForeignKey("MovieId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -599,9 +599,9 @@ namespace MovieMatch.Data.Migrations
                     b.Navigation("Movie");
                 });
 
-            modelBuilder.Entity("MovieMatch.Domain.Entities.Rating", b =>
+            modelBuilder.Entity("MovieMatch.Data.Entities.Rating", b =>
                 {
-                    b.HasOne("MovieMatch.Domain.Entities.Movie", "Movie")
+                    b.HasOne("MovieMatch.Data.Entities.Movie", "Movie")
                         .WithMany()
                         .HasForeignKey("MovieId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -616,9 +616,9 @@ namespace MovieMatch.Data.Migrations
                     b.Navigation("Movie");
                 });
 
-            modelBuilder.Entity("MovieMatch.Domain.Entities.Review", b =>
+            modelBuilder.Entity("MovieMatch.Data.Entities.Review", b =>
                 {
-                    b.HasOne("MovieMatch.Domain.Entities.Movie", "Movie")
+                    b.HasOne("MovieMatch.Data.Entities.Movie", "Movie")
                         .WithMany()
                         .HasForeignKey("MovieId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -633,9 +633,9 @@ namespace MovieMatch.Data.Migrations
                     b.Navigation("Movie");
                 });
 
-            modelBuilder.Entity("MovieMatch.Domain.Entities.UserPreferredGenre", b =>
+            modelBuilder.Entity("MovieMatch.Data.Entities.UserPreferredGenre", b =>
                 {
-                    b.HasOne("MovieMatch.Domain.Entities.Genre", "Genre")
+                    b.HasOne("MovieMatch.Data.Entities.Genre", "Genre")
                         .WithMany()
                         .HasForeignKey("GenreId")
                         .OnDelete(DeleteBehavior.Restrict)
@@ -650,9 +650,9 @@ namespace MovieMatch.Data.Migrations
                     b.Navigation("Genre");
                 });
 
-            modelBuilder.Entity("MovieMatch.Domain.Entities.WatchlistItem", b =>
+            modelBuilder.Entity("MovieMatch.Data.Entities.WatchlistItem", b =>
                 {
-                    b.HasOne("MovieMatch.Domain.Entities.Movie", "Movie")
+                    b.HasOne("MovieMatch.Data.Entities.Movie", "Movie")
                         .WithMany()
                         .HasForeignKey("MovieId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -667,17 +667,17 @@ namespace MovieMatch.Data.Migrations
                     b.Navigation("Movie");
                 });
 
-            modelBuilder.Entity("MovieMatch.Domain.Entities.Genre", b =>
+            modelBuilder.Entity("MovieMatch.Data.Entities.Genre", b =>
                 {
                     b.Navigation("MovieGenres");
                 });
 
-            modelBuilder.Entity("MovieMatch.Domain.Entities.Language", b =>
+            modelBuilder.Entity("MovieMatch.Data.Entities.Language", b =>
                 {
                     b.Navigation("MovieLanguages");
                 });
 
-            modelBuilder.Entity("MovieMatch.Domain.Entities.Movie", b =>
+            modelBuilder.Entity("MovieMatch.Data.Entities.Movie", b =>
                 {
                     b.Navigation("MovieGenres");
 

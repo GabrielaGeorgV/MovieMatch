@@ -1,4 +1,4 @@
-﻿namespace MovieMatch.Domain.Entities;
+﻿namespace MovieMatch.Data.Entities;
 
 public class MovieGenre
 {

@@ -1,7 +1,7 @@
 ﻿using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using MovieMatch.Data.Identity;
-using MovieMatch.Domain.Entities;
+using MovieMatch.Data.Entities;
 
 namespace MovieMatch.Data;
 

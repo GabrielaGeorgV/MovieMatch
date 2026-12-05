@@ -1,6 +1,6 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using MovieMatch.Domain.Entities;
+using MovieMatch.Data.Entities;
 
 namespace MovieMatch.Data.Configurations;
 

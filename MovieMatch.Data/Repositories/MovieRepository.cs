@@ -1,5 +1,5 @@
 using Microsoft.EntityFrameworkCore;
-using MovieMatch.Domain.Entities;
+using MovieMatch.Data.Entities;
 
 namespace MovieMatch.Data.Repositories;
 
