@@ -12,12 +12,12 @@ public class AccountService : IAccountService
 {
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly IAccessGuard _accessGuard;
-    private readonly MovieMatchDbContext _dbContext;
+    private readonly ApplicationDbContext _dbContext;
 
     public AccountService(
         UserManager<ApplicationUser> userManager,
         IAccessGuard accessGuard,
-        MovieMatchDbContext dbContext)
+        ApplicationDbContext dbContext)
     {
         _userManager = userManager;
         _accessGuard = accessGuard;

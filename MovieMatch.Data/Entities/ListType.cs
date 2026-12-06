@@ -1,4 +1,4 @@
-namespace MovieMatch.Data.Entities;
+﻿namespace MovieMatch.Data.Entities;
 
 public enum ListType
 {
