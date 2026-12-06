@@ -1,7 +1,12 @@
 @page "/movies/{Id:int}"
 @using System.Globalization
 @using MovieMatch.Web.Components.Shared
-@using MovieMatch.Web.Temporary
+@using MovieMatch.Application.Common
+@using MovieMatch.Application.Lists
+@using MovieMatch.Application.Movies
+@using MovieMatch.Application.Ratings
+@using MovieMatch.Application.Reviews
+@using MovieMatch.Data.Entities
 @implements IDisposable
 @inject IMovieService MovieService
 @inject IRatingService RatingService
@@ -51,19 +56,13 @@ else
 
             <p class="facts">
                 <span>@movie.ReleaseYear</span>
-                <span>@FormatDuration(movie.Duration)</span>
-                @if (movie.ImdbId is not null)
-                {
-                    <a href="@($"https://www.imdb.com/title/{movie.ImdbId}/")" target="_blank" rel="noopener noreferrer">
-                        IMDb ↗
-                    </a>
-                }
+                <span>@FormatDuration(movie.DurationMinutes)</span>
             </p>
 
             <ul class="genres" aria-label="Жанрове">
                 @foreach (var genre in movie.Genres)
                 {
-                    <li>@genre</li>
+                    <li>@genre.Name</li>
                 }
             </ul>
 
@@ -92,7 +91,7 @@ else
 
             <dl class="extra">
                 <dt>Езици</dt>
-                <dd>@string.Join(", ", movie.Languages)</dd>
+                <dd>@(movie.Languages.Count > 0 ? string.Join(", ", movie.Languages.Select(language => language.Name)) : "Не са посочени")</dd>
             </dl>
         </div>
     </article>
@@ -175,10 +174,10 @@ else
                                 <span class="badge">Вашето ревю</span>
                             }
                             <span class="date muted">
-                                @review.CreatedAt.ToString("d MMMM yyyy", Bg)
+                                @review.CreatedAt.ToLocalTime().ToString("d MMMM yyyy", Bg)
                                 @if (review.UpdatedAt is DateTime updated)
                                 {
-                                    <span> · редактирано на @updated.ToString("d MMMM yyyy", Bg)</span>
+                                    <span> · редактирано на @updated.ToLocalTime().ToString("d MMMM yyyy", Bg)</span>
                                 }
                             </span>
                         </div>
@@ -289,7 +288,7 @@ else
 
     // ===== Ревю =====
 
-    private void StartEdit(ReviewViewModel review)
+    private void StartEdit(MovieReviewViewModel review)
     {
         reviewText = review.Content;
         reviewMessage = null;
@@ -389,9 +388,7 @@ else
             {
                 text = actionResult.Code == ResultCode.Unauthenticated
                     ? "Сесията ви е изтекла. Влезте отново."
-                    : actionResult.FieldErrors.Count > 0
-                        ? string.Join(" ", actionResult.FieldErrors.Values)
-                        : actionResult.Message ?? "Нещо се обърка. Опитайте отново.";
+                    : actionResult.Message ?? "Нещо се обърка. Опитайте отново.";
                 isError = true;
             }
         }

@@ -1,48 +1,47 @@
 // ВРЕМЕННО. Имитира импорт от TMDB, без да вика истинския TMDB (FR-41–FR-43).
 // Истинският клиент към TMDB го прави Член 3. Тук „TMDB“ е малък списък с примерни филми.
 //
+// Филмът се разпознава САМО по TMDB номера (TmdbId). IMDb не се ползва.
+//
 // За проба:
-//   • „боен“, „форест“, „аферим“      → нови филми
-//   • „шоушенк“, „кръстник“, tt0133093 → вече са в каталога (проверка за дубликат, FR-42)
-//   • „аферим“                         → липсва продължителност и има нови жанрове
-//   • „грешка“                         → TMDB „не отговаря“ (FR-43)
+//   • „боен“, „форест“, „аферим“ или 550 → нови филми
+//   • „шоушенк“, „матрицата“ или 278      → вече са в каталога (проверка за дубликат, FR-42)
+//   • „аферим“                            → липсва продължителност и има нови жанрове
+//   • „грешка“                            → TMDB „не отговаря“ (FR-43)
+// Импортираните филми влизат във временната администрация (в паметта), не в базата.
 
-using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Components.Authorization;
 
 namespace MovieMatch.Web.Temporary;
 
-internal sealed partial class SampleImportService(
+internal sealed class SampleImportService(
     AuthenticationStateProvider authenticationStateProvider,
     SampleStore store) : IImportService
 {
     /// <summary>Един филм в „TMDB“. null = TMDB няма тази информация.</summary>
     private sealed record FakeTmdbMovie(
-        int TmdbId, string? ImdbId, string Title, int? Year, int? Runtime,
+        int TmdbId, string Title, int? Year, int? Runtime,
         string? Overview, string[] Genres, string[] Languages);
 
     // Описанията са кратки и написани от нас. Номерът 9000001 е измислен.
     private static readonly FakeTmdbMovie[] FakeTmdb =
     [
-        new(550, "tt0137523", "Боен клуб", 1999, 139,
+        new(550, "Боен клуб", 1999, 139,
             "Офис служител, който страда от безсъние, и харизматичен продавач на сапун създават подземен боен клуб.",
             ["Драма"], ["Английски"]),
-        new(13, "tt0109830", "Форест Гъмп", 1994, 142,
+        new(13, "Форест Гъмп", 1994, 142,
             "Простодушен, но добър човек преминава през няколко десетилетия от американската история.",
             ["Комедия", "Драма", "Романтика"], ["Английски"]),
-        new(9000001, null, "Аферим!", 2015, null,
+        new(9000001, "Аферим!", 2015, null,
             "Полицай и синът му търсят избягал роб из Влашко през XIX век.",
             ["Драма", "Уестърн", "Исторически"], ["Румънски"]),
-        new(278, "tt0111161", "Изкуплението Шоушенк", 1994, 142, null,
+        new(278, "Изкуплението Шоушенк", 1994, 142, null,
             ["Драма", "Криминален"], ["Английски"]),
-        new(238, "tt0068646", "Кръстникът", 1972, 175, null,
+        new(238, "Кръстникът", 1972, 175, null,
             ["Драма", "Криминален"], ["Английски", "Италиански"]),
-        new(603, "tt0133093", "Матрицата", 1999, 136, null,
+        new(603, "Матрицата", 1999, 136, null,
             ["Екшън", "Фантастика"], ["Английски"])
     ];
-
-    [GeneratedRegex(@"^tt\d{7,10}$", RegexOptions.IgnoreCase)]
-    private static partial Regex ImdbIdPattern();
 
     public async Task<Result<IReadOnlyList<ImportSearchItemViewModel>>> SearchAsync(string term, CancellationToken ct = default)
     {
@@ -53,7 +52,7 @@ internal sealed partial class SampleImportService(
 
         string clean = (term ?? "").Trim();
         if (clean.Length == 0)
-            return Result<IReadOnlyList<ImportSearchItemViewModel>>.Invalid("Term", "Въведете заглавие или IMDb ID.");
+            return Result<IReadOnlyList<ImportSearchItemViewModel>>.Invalid("Term", "Въведете заглавие или TMDB номер.");
         if (clean.Length > 200)
             return Result<IReadOnlyList<ImportSearchItemViewModel>>.Invalid("Term", "Търсенето може да е до 200 символа.");
 
@@ -63,9 +62,7 @@ internal sealed partial class SampleImportService(
                 "TMDB не отговаря в момента. Опитайте отново след малко. Останалата част от сайта работи нормално.");
 
         IEnumerable<FakeTmdbMovie> found;
-        if (ImdbIdPattern().IsMatch(clean))
-            found = FakeTmdb.Where(m => string.Equals(m.ImdbId, clean, StringComparison.OrdinalIgnoreCase));
-        else if (int.TryParse(clean, out int tmdbId))
+        if (int.TryParse(clean, out int tmdbId))
             found = FakeTmdb.Where(m => m.TmdbId == tmdbId);
         else
             found = FakeTmdb.Where(m => m.Title.Contains(clean, StringComparison.CurrentCultureIgnoreCase));
@@ -74,7 +71,7 @@ internal sealed partial class SampleImportService(
         {
             IReadOnlyList<ImportSearchItemViewModel> items = found
                 .Take(10)
-                .Select(m => new ImportSearchItemViewModel(m.TmdbId, m.Title, m.Year, PosterUrl: null, ExistingId(m.TmdbId, m.ImdbId)))
+                .Select(m => new ImportSearchItemViewModel(m.TmdbId, m.Title, m.Year, PosterUrl: null, ExistingId(m.TmdbId)))
                 .ToList();
             return Result<IReadOnlyList<ImportSearchItemViewModel>>.Success(items);
         }
@@ -100,8 +97,8 @@ internal sealed partial class SampleImportService(
         lock (store.Sync)
         {
             return Result<ImportPreviewViewModel>.Success(new ImportPreviewViewModel(
-                movie.TmdbId, movie.ImdbId, movie.Title, movie.Year, movie.Runtime, movie.Overview,
-                PosterUrl: null, movie.Genres, languageIds, ExistingId(movie.TmdbId, movie.ImdbId)));
+                movie.TmdbId, movie.Title, movie.Year, movie.Runtime, movie.Overview,
+                PosterUrl: null, movie.Genres, languageIds, ExistingId(movie.TmdbId)));
         }
     }
 
@@ -120,7 +117,7 @@ internal sealed partial class SampleImportService(
         lock (store.Sync)
         {
             // Повторен импорт: показваме съществуващия филм, без да създаваме нов (FR-42).
-            if (ExistingId(dto.TmdbId, dto.ImdbId) is int existingId)
+            if (ExistingId(dto.TmdbId) is int existingId)
                 return Result<ImportResultViewModel>.Success(new ImportResultViewModel(existingId, Created: false));
 
             var genreIds = new List<int>();
@@ -146,7 +143,6 @@ internal sealed partial class SampleImportService(
                 AverageRating: null,
                 Description: string.IsNullOrWhiteSpace(dto.Description) ? null : dto.Description.Trim(),
                 PosterUrl: string.IsNullOrWhiteSpace(dto.PosterUrl) ? null : dto.PosterUrl.Trim(),
-                ImdbId: string.IsNullOrWhiteSpace(dto.ImdbId) ? null : dto.ImdbId.Trim(),
                 TmdbId: dto.TmdbId));
 
             return Result<ImportResultViewModel>.Success(new ImportResultViewModel(movieId, Created: true));
@@ -172,9 +168,6 @@ internal sealed partial class SampleImportService(
         if (dto.Duration is < 1 or > 600)
             errors["Duration"] = "Продължителността трябва да е между 1 и 600 минути.";
 
-        if (!string.IsNullOrWhiteSpace(dto.ImdbId) && !ImdbIdPattern().IsMatch(dto.ImdbId.Trim()))
-            errors["ImdbId"] = "IMDb ID трябва да е във вида tt1234567.";
-
         var genreNames = (dto.GenreNames ?? Array.Empty<string>()).Select(n => (n ?? "").Trim()).ToList();
         if (genreNames.Count == 0)
             errors["GenreNames"] = "Изберете поне един жанр.";
@@ -193,11 +186,9 @@ internal sealed partial class SampleImportService(
         return errors;
     }
 
-    /// <summary>Номерът на нашия филм със същия TMDB или IMDb ID, ако има. Викай вътре в lock.</summary>
-    private int? ExistingId(int tmdbId, string? imdbId) =>
-        store.Movies.FirstOrDefault(m =>
-            m.TmdbId == tmdbId ||
-            (imdbId is not null && string.Equals(m.ImdbId, imdbId, StringComparison.OrdinalIgnoreCase)))?.Id;
+    /// <summary>Номерът на нашия филм със същия TMDB номер, ако има. Викай вътре в lock.</summary>
+    private int? ExistingId(int tmdbId) =>
+        store.Movies.FirstOrDefault(m => m.TmdbId == tmdbId)?.Id;
 
     private async Task<bool> IsSignedInAsync() =>
         (await authenticationStateProvider.GetAuthenticationStateAsync()).User.Identity?.IsAuthenticated == true;

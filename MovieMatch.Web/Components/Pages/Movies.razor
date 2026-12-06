@@ -1,6 +1,8 @@
 @page "/movies"
 @using MovieMatch.Web.Components.Shared
-@using MovieMatch.Web.Temporary
+@using MovieMatch.Application.Common
+@using MovieMatch.Application.Lookups
+@using MovieMatch.Application.Movies
 @implements IDisposable
 @inject IMovieService MovieService
 @inject ILookupService LookupService
@@ -84,14 +86,11 @@
         </button>
     </div>
 
-    @* Грешки по полетата, напр. „Крайната година не може да е преди началната.“ *@
-    @if (result is { IsSuccess: false, FieldErrors.Count: > 0 })
+    @* Грешка във филтрите, напр. „Избери валиден период между 1888 и 2028 г.“ *@
+    @if (result is { Code: ResultCode.ValidationError })
     {
         <ul class="field-errors" role="alert">
-            @foreach (var error in result.FieldErrors.Values.Distinct())
-            {
-                <li>@error</li>
-            }
+            <li>@result.Message</li>
         </ul>
     }
 
@@ -122,7 +121,8 @@ else if (result is null)
 }
 else if (!result.IsSuccess)
 {
-    if (result.FieldErrors.Count == 0)
+    @* Грешките във филтрите вече са показани горе, под полетата. *@
+    if (result.Code != ResultCode.ValidationError)
     {
         <div class="alert alert-danger" role="alert">@(result.Message ?? "Каталогът не можа да се зареди. Опитайте отново.")</div>
     }
@@ -278,8 +278,25 @@ else
     private static int TotalPages(PagedResult<MovieCardViewModel> paged) =>
         (int)Math.Ceiling(paged.TotalCount / (double)paged.PageSize);
 
-    private bool HasError(string field) =>
-        result?.FieldErrors.ContainsKey(field) == true;
+    // Кое поле да се оцвети в червено. Услугата връща само текст на грешката,
+    // затова проверяваме същите правила като нея: години 1888 – (тази + 2), минути 1–600.
+    private bool HasError(string field)
+    {
+        if (result is not { Code: ResultCode.ValidationError })
+            return false;
+
+        bool badFrom = From is int f && (f < 1888 || f > maxYear);
+        bool badTo = To is int t && (t < 1888 || t > maxYear);
+        bool reversed = From is int a && To is int b && a > b;
+
+        return field switch
+        {
+            "YearFrom" => badFrom || reversed,
+            "YearTo" => badTo || reversed,
+            "MaxDuration" => Max is < 1 or > 600,
+            _ => false
+        };
+    }
 
     private IEnumerable<(string Key, string Label)> ActiveChips()
     {

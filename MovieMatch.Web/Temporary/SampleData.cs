@@ -1,6 +1,8 @@
-// ВРЕМЕННИ измислени данни, само за да работят страниците, докато няма база.
-// Това е НАЧАЛНОТО състояние. Докато сайтът работи, филмите и жанровете се пазят и променят в SampleStore.
-// Заглавията, годините и продължителностите са на истински филми, но ОЦЕНКИТЕ СА ИЗМИСЛЕНИ.
+// ВРЕМЕННИ примерни данни.
+//  • Администрацията (докато Член 3 не е готов) ги държи в паметта чрез SampleStore.
+//  • SampleDatabaseSeeder ги записва в ПРАЗНАТА база, за да има какво да се види в каталога.
+// Заглавията, годините и продължителностите са на истински филми, но ОЦЕНКИТЕ СА ИЗМИСЛЕНИ
+// и се ползват само в администрацията. В базата не се записват оценки.
 
 namespace MovieMatch.Web.Temporary;
 
@@ -11,20 +13,10 @@ internal sealed record SampleMovie(
     int Duration,
     int[] GenreIds,
     int[] LanguageIds,
-    double? AverageRating,          // средна от измислените „чужди“ оценки
+    double? AverageRating,          // измислена средна оценка (само за администрацията)
     string? Description = null,
     string? PosterUrl = null,
-    string? ImdbId = null,
     int? TmdbId = null);            // номерът на филма в TMDB (ако е импортиран оттам)
-
-internal sealed record SampleReview(
-    int Id,
-    int MovieId,
-    string AuthorName,   // при „моите“ ревюта е празно: името се взима от влезлия потребител
-    DateTime CreatedAt,
-    DateTime? UpdatedAt,
-    string Content,
-    bool IsMine);
 
 internal static class SampleData
 {
@@ -43,47 +35,13 @@ internal static class SampleData
         [32] = "Учителка в малък град се опитва да хване крадец в класа си, докато самата тя затъва в дългове."
     };
 
-    // TMDB номера на два филма (все едно са импортирани от TMDB), за да се види проверката за дубликат.
+    // Истинските TMDB номера на три филма (все едно са импортирани от TMDB), за да се види проверката за дубликат при импорт.
     public static readonly IReadOnlyDictionary<int, int> TmdbIds = new Dictionary<int, int>
     {
         [1] = 278,  // Изкуплението Шоушенк
-        [2] = 238   // Кръстникът
+        [2] = 238,  // Кръстникът
+        [8] = 603   // Матрицата
     };
-
-    // IMDb идентификатори само за няколко филма (все едно са импортирани). Другите са въведени ръчно.
-    public static readonly IReadOnlyDictionary<int, string> ImdbIds = new Dictionary<int, string>
-    {
-        [1] = "tt0111161",
-        [2] = "tt0068646",
-        [6] = "tt1375666",
-        [7] = "tt0816692",
-        [8] = "tt0133093"
-    };
-
-    public static readonly IReadOnlyList<SampleReview> Reviews =
-    [
-        new(1, 1, "Иван П.", new DateTime(2025, 3, 12, 20, 15, 0), null,
-            "Един от малкото филми, които гледам отново и отново. Финалът е перфектен.", false),
-        new(2, 1, "Мария К.", new DateTime(2025, 6, 2, 18, 40, 0), new DateTime(2025, 6, 5, 9, 0, 0),
-            "Бавно начало, но си струва всяка минута.\nАктьорската игра е страхотна.", false),
-        new(3, 1, "", new DateTime(2025, 11, 20, 22, 5, 0), null,
-            "Любим филм. Гледах го за трети път и пак ме разплака.", true),
-        new(4, 3, "Георги Д.", new DateTime(2024, 2, 18, 21, 0, 0), null,
-            "Започва като комедия и завършва като трилър. Не очаквах нищо от това.", false),
-        new(5, 7, "Елена С.", new DateTime(2024, 12, 1, 23, 30, 0), null,
-            "Музиката и космосът са невероятни. Науката малко ме изгуби към края.", false),
-        new(6, 32, "Петър Н.", new DateTime(2023, 9, 9, 19, 10, 0), null,
-            "Силен български филм. Много истински и неудобен.", false)
-    ];
-
-    // Примерни лични данни. Важат за ВСЕКИ влязъл потребител, защото няма истинска база.
-    public static readonly IReadOnlyDictionary<int, (int? Rating, ListType? List, DateOnly? WatchedAt)> MyData =
-        new Dictionary<int, (int?, ListType?, DateOnly?)>
-        {
-            [1] = (5, ListType.Watched, new DateOnly(2025, 11, 20)),
-            [3] = (4, ListType.Watched, null),
-            [7] = (null, ListType.WantToWatch, null)
-        };
 
     public static readonly IReadOnlyList<LookupItem> Genres =
     [

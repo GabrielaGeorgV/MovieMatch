@@ -1,36 +1,87 @@
-// ВРЕМЕННО. Администрация на филми и жанрове (FR-40, FR-44) в паметта.
-// ВНИМАНИЕ: тук НЕ се проверява дали потребителят е администратор, защото ролите още ги няма.
-// Истинските услуги на Член 1 ще викат RequireAdminAsync (т. 4.1.4 от архитектурата).
+// ВРЕМЕННО. Администрация на филми и жанрове (FR-40, FR-44) в паметта, докато Член 3 не качи своите услуги.
+// ВНИМАНИЕ: тук НЕ се проверява дали потребителят е администратор, защото ролите на Член 5 още не са в master.
+// Промените НЕ стигат до базата, затова не се виждат в каталога.
+
+using System.Globalization;
+using Microsoft.AspNetCore.Components.Authorization;
 
 namespace MovieMatch.Web.Temporary;
 
-internal sealed partial class SampleMovieService : IGenreService
+internal sealed class SampleAdminService(AuthenticationStateProvider authenticationStateProvider, SampleStore store)
+    : IAdminMovieService, IAdminLookupService, IGenreService
 {
     private const int MaxTitleLength = 200;
     private const int MaxDescriptionLength = 4000; // не е уточнено в документите — наше предложение
     private const int MaxGenreNameLength = 50;
 
+    private static readonly StringComparer BulgarianComparer =
+        StringComparer.Create(CultureInfo.GetCultureInfo("bg-BG"), ignoreCase: true);
+
     // =====================================================================
-    // Филми
+    // Списък с филми и един филм
     // =====================================================================
 
-    async Task<Result<MovieDetailsViewModel>> IMovieService.CreateAsync(CreateMovieDto dto, CancellationToken ct)
+    public async Task<Result<PagedResult<MovieCardViewModel>>> GetMoviesAsync(
+        MovieSearchQuery query, CancellationToken ct = default)
+    {
+        await Task.Delay(150, ct); // за да се вижда „Зареждане…“, както с истинска база
+
+        lock (store.Sync)
+        {
+            IEnumerable<SampleMovie> movies = store.Movies;
+
+            if (!string.IsNullOrWhiteSpace(query.Title))
+                movies = movies.Where(m => m.Title.Contains(query.Title.Trim(), StringComparison.CurrentCultureIgnoreCase));
+
+            var sorted = movies
+                .OrderBy(m => m.Title, BulgarianComparer)
+                .ThenBy(m => m.Id)
+                .ToList();
+
+            int page = Math.Max(1, query.Page);
+            var items = sorted
+                .Skip((page - 1) * MovieSearchQuery.PageSize)
+                .Take(MovieSearchQuery.PageSize)
+                .Select(ToCard)
+                .ToList();
+
+            return Result<PagedResult<MovieCardViewModel>>.Success(
+                new PagedResult<MovieCardViewModel>(items, sorted.Count, page, MovieSearchQuery.PageSize));
+        }
+    }
+
+    public async Task<Result<AdminMovieViewModel>> GetMovieAsync(int movieId, CancellationToken ct = default)
+    {
+        await Task.Delay(100, ct);
+
+        lock (store.Sync)
+        {
+            var movie = store.Movies.FirstOrDefault(m => m.Id == movieId);
+            return movie is null
+                ? Result<AdminMovieViewModel>.NotFound("Филмът не е намерен.")
+                : Result<AdminMovieViewModel>.Success(ToAdminMovie(movie));
+        }
+    }
+
+    // =====================================================================
+    // Добавяне, редакция и изтриване на филм
+    // =====================================================================
+
+    async Task<Result<AdminMovieViewModel>> IAdminMovieService.CreateAsync(CreateMovieDto dto, CancellationToken ct)
     {
         await Task.Delay(150, ct);
-        if (await CurrentUserNameAsync() is null)
-            return Result<MovieDetailsViewModel>.Unauthenticated();
+        if (!await IsSignedInAsync())
+            return Result<AdminMovieViewModel>.Unauthenticated();
 
-        int newId;
         lock (store.Sync)
         {
             var errors = ValidateMovie(dto.Title, dto.ReleaseYear, dto.Duration, dto.Description,
                                        dto.PosterUrl, dto.GenreIds, dto.LanguageIds);
             if (errors.Count > 0)
-                return Result<MovieDetailsViewModel>.Validation("Проверете полетата.", errors);
+                return Result<AdminMovieViewModel>.Validation("Проверете полетата.", errors);
 
-            newId = store.NextMovieId();
-            store.Movies.Add(new SampleMovie(
-                newId,
+            var movie = new SampleMovie(
+                store.NextMovieId(),
                 dto.Title.Trim(),
                 dto.ReleaseYear,
                 dto.Duration,
@@ -38,30 +89,31 @@ internal sealed partial class SampleMovieService : IGenreService
                 dto.LanguageIds.Distinct().ToArray(),
                 AverageRating: null,
                 Description: Clean(dto.Description),
-                PosterUrl: Clean(dto.PosterUrl)));
-        }
+                PosterUrl: Clean(dto.PosterUrl));
 
-        return await GetMovieAsync(newId, ct);
+            store.Movies.Add(movie);
+            return Result<AdminMovieViewModel>.Success(ToAdminMovie(movie));
+        }
     }
 
-    async Task<Result<MovieDetailsViewModel>> IMovieService.UpdateAsync(int id, UpdateMovieDto dto, CancellationToken ct)
+    async Task<Result<AdminMovieViewModel>> IAdminMovieService.UpdateAsync(int id, UpdateMovieDto dto, CancellationToken ct)
     {
         await Task.Delay(150, ct);
-        if (await CurrentUserNameAsync() is null)
-            return Result<MovieDetailsViewModel>.Unauthenticated();
+        if (!await IsSignedInAsync())
+            return Result<AdminMovieViewModel>.Unauthenticated();
 
         lock (store.Sync)
         {
             int index = store.Movies.FindIndex(m => m.Id == id);
             if (index < 0)
-                return Result<MovieDetailsViewModel>.NotFound("Филмът не е намерен. Може би е изтрит.");
+                return Result<AdminMovieViewModel>.NotFound("Филмът не е намерен. Може би е изтрит.");
 
             var errors = ValidateMovie(dto.Title, dto.ReleaseYear, dto.Duration, dto.Description,
                                        dto.PosterUrl, dto.GenreIds, dto.LanguageIds);
             if (errors.Count > 0)
-                return Result<MovieDetailsViewModel>.Validation("Проверете полетата.", errors);
+                return Result<AdminMovieViewModel>.Validation("Проверете полетата.", errors);
 
-            // Id, IMDb ID и измислените „чужди“ оценки не се променят.
+            // Id, TMDB номерът и измислената средна оценка не се променят.
             store.Movies[index] = store.Movies[index] with
             {
                 Title = dto.Title.Trim(),
@@ -72,32 +124,22 @@ internal sealed partial class SampleMovieService : IGenreService
                 Description = Clean(dto.Description),
                 PosterUrl = Clean(dto.PosterUrl)
             };
-        }
 
-        return await GetMovieAsync(id, ct);
+            return Result<AdminMovieViewModel>.Success(ToAdminMovie(store.Movies[index]));
+        }
     }
 
-    async Task<Result<bool>> IMovieService.DeleteAsync(int id, CancellationToken ct)
+    async Task<Result<bool>> IAdminMovieService.DeleteAsync(int id, CancellationToken ct)
     {
         await Task.Delay(150, ct);
-        if (await CurrentUserNameAsync() is null)
+        if (!await IsSignedInAsync())
             return Result<bool>.Unauthenticated();
 
         lock (store.Sync)
         {
-            int removed = store.Movies.RemoveAll(m => m.Id == id);
-            if (removed == 0)
-                return Result<bool>.NotFound("Филмът не е намерен. Може би вече е изтрит.");
-
-            // Заедно с филма се махат оценките, ревютата и записите в списъци (FR-40).
-            foreach (var (_, data) in store.AllUsers)
-            {
-                data.Ratings.Remove(id);
-                data.Reviews.Remove(id);
-                data.Lists.Remove(id);
-            }
-
-            return Result<bool>.Success(true);
+            return store.Movies.RemoveAll(m => m.Id == id) > 0
+                ? Result<bool>.Success(true)
+                : Result<bool>.NotFound("Филмът не е намерен. Може би вече е изтрит.");
         }
     }
 
@@ -141,9 +183,6 @@ internal sealed partial class SampleMovieService : IGenreService
         return errors;
     }
 
-    private static string? Clean(string? text) =>
-        string.IsNullOrWhiteSpace(text) ? null : text.Trim();
-
     // =====================================================================
     // Жанрове
     // =====================================================================
@@ -155,7 +194,7 @@ internal sealed partial class SampleMovieService : IGenreService
         lock (store.Sync)
         {
             IReadOnlyList<GenreViewModel> list = store.Genres
-                .OrderBy(g => g.Name, BulgarianTitleComparer)
+                .OrderBy(g => g.Name, BulgarianComparer)
                 .Select(ToGenreViewModel)
                 .ToList();
             return Result<IReadOnlyList<GenreViewModel>>.Success(list);
@@ -165,7 +204,7 @@ internal sealed partial class SampleMovieService : IGenreService
     async Task<Result<GenreViewModel>> IGenreService.CreateAsync(string name, CancellationToken ct)
     {
         await Task.Delay(150, ct);
-        if (await CurrentUserNameAsync() is null)
+        if (!await IsSignedInAsync())
             return Result<GenreViewModel>.Unauthenticated();
 
         lock (store.Sync)
@@ -182,7 +221,7 @@ internal sealed partial class SampleMovieService : IGenreService
     async Task<Result<GenreViewModel>> IGenreService.UpdateAsync(int id, string name, CancellationToken ct)
     {
         await Task.Delay(150, ct);
-        if (await CurrentUserNameAsync() is null)
+        if (!await IsSignedInAsync())
             return Result<GenreViewModel>.Unauthenticated();
 
         lock (store.Sync)
@@ -202,7 +241,7 @@ internal sealed partial class SampleMovieService : IGenreService
     async Task<Result<bool>> IGenreService.DeleteAsync(int id, CancellationToken ct)
     {
         await Task.Delay(150, ct);
-        if (await CurrentUserNameAsync() is null)
+        if (!await IsSignedInAsync())
             return Result<bool>.Unauthenticated();
 
         lock (store.Sync)
@@ -222,21 +261,19 @@ internal sealed partial class SampleMovieService : IGenreService
                     "Първо добавете друг жанр на тези филми.");
             }
 
-            // Махаме връзките с филми и с любимите жанрове на потребителите (FR-40).
+            // Махаме връзките с филмите (FR-40).
             for (int i = 0; i < store.Movies.Count; i++)
             {
                 if (store.Movies[i].GenreIds.Contains(id))
                     store.Movies[i] = store.Movies[i] with { GenreIds = store.Movies[i].GenreIds.Where(g => g != id).ToArray() };
             }
-            foreach (var (_, data) in store.AllUsers)
-                data.PreferredGenres.Remove(id);
 
             store.Genres.Remove(genre);
             return Result<bool>.Success(true);
         }
     }
 
-    /// <summary>Връща текст на грешката или null, ако името е наред.</summary>
+    /// <summary>Връща текст на грешката или null, ако името е наред. Викай вътре в lock.</summary>
     private string? ValidateGenreName(string? name, int? exceptId)
     {
         string clean = (name ?? "").Trim();
@@ -251,6 +288,56 @@ internal sealed partial class SampleMovieService : IGenreService
         return null;
     }
 
+    // =====================================================================
+    // Жанрове и езици за отметките във формите
+    // =====================================================================
+
+    public Task<IReadOnlyList<LookupItem>> GetGenresAsync(CancellationToken ct = default)
+    {
+        lock (store.Sync)
+        {
+            // Копие, подредено по име, за да не се промени, докато страницата го ползва.
+            IReadOnlyList<LookupItem> snapshot = store.Genres.OrderBy(g => g.Name, BulgarianComparer).ToList();
+            return Task.FromResult(snapshot);
+        }
+    }
+
+    public Task<IReadOnlyList<LookupItem>> GetLanguagesAsync(CancellationToken ct = default) =>
+        Task.FromResult(SampleData.Languages);
+
+    // =====================================================================
+    // Помощни (викай ги вътре в lock (store.Sync))
+    // =====================================================================
+
+    private MovieCardViewModel ToCard(SampleMovie movie) => new(
+        movie.Id,
+        movie.Title,
+        movie.ReleaseYear,
+        movie.Duration,
+        movie.GenreIds.Select(GenreName).ToList(),
+        movie.PosterUrl,
+        movie.AverageRating);
+
+    private static AdminMovieViewModel ToAdminMovie(SampleMovie movie) => new(
+        movie.Id,
+        movie.Title,
+        movie.ReleaseYear,
+        movie.Duration,
+        movie.Description,
+        movie.PosterUrl,
+        movie.TmdbId,
+        movie.GenreIds.ToList(),
+        movie.LanguageIds.ToList());
+
     private GenreViewModel ToGenreViewModel(LookupItem genre) =>
         new(genre.Id, genre.Name, store.Movies.Count(m => m.GenreIds.Contains(genre.Id)));
+
+    private string GenreName(int id) =>
+        store.Genres.FirstOrDefault(g => g.Id == id)?.Name ?? "?";
+
+    private static string? Clean(string? text) =>
+        string.IsNullOrWhiteSpace(text) ? null : text.Trim();
+
+    private async Task<bool> IsSignedInAsync() =>
+        (await authenticationStateProvider.GetAuthenticationStateAsync()).User.Identity?.IsAuthenticated == true;
 }

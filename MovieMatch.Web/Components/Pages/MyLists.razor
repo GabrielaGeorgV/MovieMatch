@@ -3,7 +3,9 @@
 @using System.Globalization
 @using Microsoft.AspNetCore.Authorization
 @using MovieMatch.Web.Components.Shared
-@using MovieMatch.Web.Temporary
+@using MovieMatch.Application.Common
+@using MovieMatch.Application.Lists
+@using MovieMatch.Data.Entities
 @inject IListService ListService
 
 <PageTitle>Моите списъци – MovieMatch</PageTitle>
@@ -75,7 +77,7 @@ else
                             @movie.ReleaseYear · @movie.Duration мин · @string.Join(", ", movie.Genres)
                         </p>
                         <p class="dates muted">
-                            Добавен на @item.AddedAt.ToString("d MMMM yyyy", Bg)
+                            Добавен на @item.AddedAt.ToLocalTime().ToString("d MMMM yyyy", Bg)
                             @if (item.WatchedAt is DateOnly watchedAt)
                             {
                                 <span> · гледан на @watchedAt.ToString("d MMMM yyyy", Bg)</span>
@@ -195,9 +197,7 @@ else
                 return true;
             }
 
-            message = actionResult.FieldErrors.Count > 0
-                ? string.Join(" ", actionResult.FieldErrors.Values)
-                : actionResult.Message ?? "Нещо се обърка. Опитайте отново.";
+            message = actionResult.Message ?? "Нещо се обърка. Опитайте отново.";
             messageIsError = true;
             return false;
         }

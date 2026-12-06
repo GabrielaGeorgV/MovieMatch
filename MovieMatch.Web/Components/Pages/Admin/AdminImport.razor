@@ -5,7 +5,7 @@
 @using MovieMatch.Web.Components.Shared
 @using MovieMatch.Web.Temporary
 @inject IImportService ImportService
-@inject ILookupService LookupService
+@inject IAdminLookupService LookupService
 
 <PageTitle>Импорт – Администрация – MovieMatch</PageTitle>
 
@@ -26,9 +26,9 @@
 <section class="card search-card" aria-labelledby="search-title">
     <h2 id="search-title">Търсене в TMDB</h2>
     <form class="search" role="search" @onsubmit="SearchAsync">
-        <label for="term" class="visually-hidden">Заглавие, IMDb ID или TMDB номер</label>
+        <label for="term" class="visually-hidden">Заглавие или TMDB номер</label>
         <input id="term" class="form-control" maxlength="200"
-               placeholder="Заглавие, IMDb ID (tt0137523) или TMDB номер"
+               placeholder="Заглавие или TMDB номер (напр. 550)"
                @bind="term" @bind:event="oninput"
                aria-invalid="@(termError is null ? null : "true")" aria-describedby="term-error" />
         <button type="submit" class="btn btn-primary" disabled="@(busy || string.IsNullOrWhiteSpace(term))">
@@ -57,7 +57,7 @@
 
         @if (results.Count == 0)
         {
-            <p class="muted">TMDB не намери филм за „@lastTerm“. Опитайте с друго заглавие или с IMDb ID.</p>
+            <p class="muted">TMDB не намери филм за „@lastTerm“. Опитайте с друго заглавие или с TMDB номер.</p>
         }
         else
         {
@@ -170,13 +170,6 @@
             </div>
 
             <div class="field">
-                <label class="form-label" for="i-imdb">IMDb ID <span class="hint">(по желание)</span></label>
-                <input id="i-imdb" class="form-control" placeholder="tt1234567" @bind="form.ImdbId"
-                       aria-invalid="@Invalid("ImdbId")" aria-describedby="i-imdb-error" />
-                <FieldError Text="@ErrorFor("ImdbId")" Id="i-imdb-error" />
-            </div>
-
-            <div class="field">
                 <label class="form-label" for="i-poster">Адрес на постер <span class="hint">(по желание)</span></label>
                 <input id="i-poster" type="url" class="form-control" placeholder="https://…" @bind="form.PosterUrl"
                        aria-invalid="@Invalid("PosterUrl")" aria-describedby="i-poster-error" />
@@ -235,7 +228,6 @@
         public int? Duration { get; set; }
         public string? Description { get; set; }
         public string? PosterUrl { get; set; }
-        public string? ImdbId { get; set; }
         public HashSet<string> GenreNames { get; } = new(StringComparer.CurrentCultureIgnoreCase);
         public HashSet<int> LanguageIds { get; } = new();
     }
@@ -340,8 +332,7 @@
             ReleaseYear = data.ReleaseYear,
             Duration = data.Duration,
             Description = data.Description,
-            PosterUrl = data.PosterUrl,
-            ImdbId = data.ImdbId
+            PosterUrl = data.PosterUrl
         };
         foreach (var name in data.GenreNames) form.GenreNames.Add(name);
         foreach (var id in data.SuggestedLanguageIds) form.LanguageIds.Add(id);
@@ -385,7 +376,6 @@
         {
             var dto = new ImportMovieDto(
                 preview.TmdbId,
-                form.ImdbId,
                 form.Title,
                 form.ReleaseYear ?? 0, // празно → услугата връща грешка за полето
                 form.Duration ?? 0,

@@ -52,7 +52,7 @@
     margin-bottom: 0.5rem;
 }
 
-/* „2014 · 2 ч 49 мин · IMDb ↗“ */
+/* „2014 · 2 ч 49 мин“ */
 .facts {
     display: flex;
     flex-wrap: wrap;
@@ -61,7 +61,7 @@
     margin: 0 0 1rem;
 }
 
-    /* Точка между данните. inline-block, за да не се подчертава заедно с връзката. */
+    /* Точка между данните. */
     .facts > * + *::before {
         content: "·";
         display: inline-block;

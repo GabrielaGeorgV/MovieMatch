@@ -5,8 +5,8 @@
 @using Microsoft.AspNetCore.Authorization
 @using MovieMatch.Web.Components.Shared
 @using MovieMatch.Web.Temporary
-@inject IMovieService MovieService
-@inject ILookupService LookupService
+@inject IAdminMovieService MovieService
+@inject IAdminLookupService LookupService
 @inject NavigationManager Navigation
 
 <PageTitle>@(IsEdit ? "Редакция на филм" : "Нов филм") – Администрация – MovieMatch</PageTitle>
@@ -112,11 +112,11 @@ else
                 <FieldError Text="@ErrorFor("PosterUrl")" Id="poster-error" />
             </div>
 
-            @if (imdbId is not null)
+            @if (tmdbId is not null)
             {
                 <div class="field">
-                    <span class="form-label">IMDb ID</span>
-                    <span class="readonly">@imdbId <span class="hint">(не се променя)</span></span>
+                    <span class="form-label">TMDB номер</span>
+                    <span class="readonly">@tmdbId <span class="hint">(не се променя)</span></span>
                 </div>
             }
         </div>
@@ -152,7 +152,7 @@ else
     private IReadOnlyList<LookupItem> genres = [];
     private IReadOnlyList<LookupItem> languages = [];
     private IReadOnlyDictionary<string, string> errors = new Dictionary<string, string>();
-    private string? imdbId;
+    private int? tmdbId;
     private readonly int maxYear = DateTime.Today.Year + 2;
 
     private bool loading = true;
@@ -175,7 +175,7 @@ else
         languages = await LookupService.GetLanguagesAsync();
 
         form = new MovieForm();
-        imdbId = null;
+        tmdbId = null;
 
         if (IsEdit)
         {
@@ -192,14 +192,10 @@ else
                 form.Duration = movie.Duration;
                 form.Description = movie.Description;
                 form.PosterUrl = movie.PosterUrl;
-                imdbId = movie.ImdbId;
+                tmdbId = movie.TmdbId;
 
-                // MovieDetailsViewModel дава имена, а формата иска номера. Затова ги търсим по име.
-                // (С истинските договори е добре MovieDetailsViewModel да има и GenreIds/LanguageIds.)
-                foreach (var name in movie.Genres)
-                    if (genres.FirstOrDefault(g => g.Name == name) is { } genre) form.GenreIds.Add(genre.Id);
-                foreach (var name in movie.Languages)
-                    if (languages.FirstOrDefault(l => l.Name == name) is { } language) form.LanguageIds.Add(language.Id);
+                foreach (int genreId in movie.GenreIds) form.GenreIds.Add(genreId);
+                foreach (int languageId in movie.LanguageIds) form.LanguageIds.Add(languageId);
             }
         }
 

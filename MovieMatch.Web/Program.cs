@@ -83,6 +83,10 @@ builder.Services.AddSingleton<
     IEmailSender<ApplicationUser>,
     IdentityNoOpEmailSender>();
 
+// ВРЕМЕННО (Член 2): администрацията с примерни данни и пълнене на празната база с примерни филми.
+// Махни този ред заедно с папката MovieMatch.Web/Temporary, когато Член 3 и Член 5 качат своите услуги.
+builder.Services.AddTemporarySampleServices();
+
 var app = builder.Build();
 
 // Error handling.

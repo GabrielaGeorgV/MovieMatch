@@ -1,4 +1,4 @@
-// ВРЕМЕННО. Роли „Администратор“ в паметта, докато Член 5 не направи истинските роли (FR-03).
+// ВРЕМЕННО. Роли „Администратор“ в паметта, докато ролите на Член 5 (клон feature/identity-auth) не влязат в master (FR-03).
 // Потребителите се взимат от ИСТИНСКАТА база (Identity) — това са хората, които са се регистрирали.
 // Кой е администратор се пази само в паметта. Първият, който отвори страницата с роли, става администратор.
 
@@ -11,7 +11,7 @@ namespace MovieMatch.Web.Temporary;
 
 internal sealed class SampleAccountService(
     AuthenticationStateProvider authenticationStateProvider,
-    UserManager<MovieMatch.Web.Data.ApplicationUser> userManager,
+    UserManager<MovieMatch.Data.Identity.ApplicationUser> userManager,
     SampleStore store) : IAccountService
 {
     public async Task<Result<IReadOnlyList<UserViewModel>>> GetUsersAsync(CancellationToken ct = default)

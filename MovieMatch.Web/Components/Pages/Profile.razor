@@ -2,7 +2,8 @@
 @attribute [Authorize]
 @using Microsoft.AspNetCore.Authorization
 @using MovieMatch.Web.Components.Shared
-@using MovieMatch.Web.Temporary
+@using MovieMatch.Application.Lookups
+@using MovieMatch.Application.Preferences
 @inject IPreferenceService PreferenceService
 @inject ILookupService LookupService
 
@@ -152,9 +153,7 @@
             }
             else
             {
-                message = result.FieldErrors.Count > 0
-                    ? string.Join(" ", result.FieldErrors.Values)
-                    : result.Message ?? "Нещо се обърка. Опитайте отново.";
+                message = result.Message ?? "Нещо се обърка. Опитайте отново.";
                 messageIsError = true;
             }
         }
