@@ -71,7 +71,8 @@ public sealed class ReviewService(IDataSessionFactory sessionFactory, ICurrentUs
             review.Id,
             review.Text,
             review.CreatedAtUtc,
-            review.UpdatedAtUtc));
+            review.UpdatedAtUtc,
+            isMine: true));
     }
 
     public async Task<Result<bool>> DeleteAsync(
