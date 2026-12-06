@@ -1,3 +1,5 @@
+using MovieMatch.Data.Entities;
+
 namespace MovieMatch.Application.Movies;
 
 public sealed record MovieDetailsViewModel(
@@ -11,4 +13,9 @@ public sealed record MovieDetailsViewModel(
     IReadOnlyList<MovieLookupViewModel> Languages,
     double? AverageRating,
     int RatingCount,
-    IReadOnlyList<MovieReviewViewModel> Reviews);
+    IReadOnlyList<MovieReviewViewModel> Reviews)
+{
+    public int? MyRating { get; init; }
+    public ListType? MyListType { get; init; }
+    public DateOnly? MyWatchedAt { get; init; }
+}

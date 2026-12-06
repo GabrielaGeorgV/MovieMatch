@@ -13,4 +13,9 @@ public interface IMovieRepository
     Task<MoviePublicFeedbackData?> GetPublicFeedbackAsync(
         int movieId,
         CancellationToken cancellationToken = default);
+
+    Task<MoviePersonalDetailsData?> GetPersonalDetailsAsync(
+        int movieId,
+        string userId,
+        CancellationToken cancellationToken = default);
 }

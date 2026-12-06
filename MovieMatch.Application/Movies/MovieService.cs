@@ -1,10 +1,11 @@
 using MovieMatch.Application.Common;
+using MovieMatch.Application.Interfaces;
 using MovieMatch.Data.Repositories;
 using MovieMatch.Data.Sessions;
 
 namespace MovieMatch.Application.Movies;
 
-public sealed class MovieService(IDataSessionFactory sessionFactory) : IMovieService
+public sealed class MovieService(IDataSessionFactory sessionFactory, ICurrentUser currentUser) : IMovieService
 {
     public async Task<Result<PagedResult<MovieCardViewModel>>> GetMoviesAsync(
         MovieSearchQuery query,
@@ -102,6 +103,11 @@ public sealed class MovieService(IDataSessionFactory sessionFactory) : IMovieSer
             return Result<MovieDetailsViewModel>.NotFound("Филмът не е намерен.");
         }
 
+        var userId = await currentUser.GetUserIdAsync(cancellationToken);
+        var personal = string.IsNullOrEmpty(userId)
+            ? null
+            : await session.Movies.GetPersonalDetailsAsync(movieId, userId, cancellationToken);
+
         var genres = movie.MovieGenres
             .OrderBy(link => link.Genre.Name, StringComparer.OrdinalIgnoreCase)
             .ThenBy(link => link.GenreId)
@@ -119,7 +125,8 @@ public sealed class MovieService(IDataSessionFactory sessionFactory) : IMovieSer
                 review.Id,
                 review.Text,
                 review.CreatedAtUtc,
-                review.UpdatedAtUtc))
+                review.UpdatedAtUtc,
+                review.Id == personal?.ReviewId))
             .ToArray();
 
         return Result<MovieDetailsViewModel>.Success(new MovieDetailsViewModel(
@@ -133,6 +140,11 @@ public sealed class MovieService(IDataSessionFactory sessionFactory) : IMovieSer
             languages,
             feedback.AverageRating,
             feedback.RatingCount,
-            reviews));
+            reviews)
+        {
+            MyRating = personal?.Rating,
+            MyListType = personal?.ListType,
+            MyWatchedAt = personal?.WatchedAt
+        });
     }
 }
