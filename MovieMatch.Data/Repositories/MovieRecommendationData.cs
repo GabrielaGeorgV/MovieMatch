@@ -1,3 +1,5 @@
+using MovieMatch.Data.Entities;
+
 namespace MovieMatch.Data.Repositories;
 
 public sealed record MovieRecommendationData(
@@ -7,4 +9,5 @@ public sealed record MovieRecommendationData(
     int DurationMinutes,
     IReadOnlyList<CatalogLookupItem> Genres,
     string? PosterUrl,
-    double? AverageRating);
+    double? AverageRating,
+    ListType? MyListType);

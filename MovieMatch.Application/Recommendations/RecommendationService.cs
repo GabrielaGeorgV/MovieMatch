@@ -94,7 +94,10 @@ public sealed class RecommendationService(IDataSessionFactory sessionFactory, IC
                 movie.PosterUrl,
                 movie.AverageRating);
 
-            return new RecommendationViewModel(card, item.Score, item.Explanation);
+            return new RecommendationViewModel(card, item.Score, item.Explanation)
+            {
+                MyListType = movie.MyListType
+            };
         }).ToArray();
 
         return Result<RecommendationPageViewModel>.Success(

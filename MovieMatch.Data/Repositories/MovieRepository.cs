@@ -107,7 +107,12 @@ internal sealed class MovieRepository(ApplicationDbContext context) : IMovieRepo
             movie.PosterUrl,
             context.Ratings
                 .Where(rating => rating.MovieId == movie.Id)
-                .Average(rating => (double?)rating.Value)))
+                .Average(rating => (double?)rating.Value),
+            context.WatchlistItems
+                .Where(item => item.UserId == userId && item.MovieId == movie.Id
+                    && item.ListType == ListType.WantToWatch)
+                .Select(item => (ListType?)item.ListType)
+                .FirstOrDefault()))
             .ToListAsync(cancellationToken);
     }
 
