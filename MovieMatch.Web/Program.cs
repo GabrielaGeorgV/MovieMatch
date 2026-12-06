@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using MovieMatch.Application.Interfaces;
 using MovieMatch.Application.Lists;
+using MovieMatch.Application.Lookups;
 using MovieMatch.Application.Movies;
 using MovieMatch.Application.Preferences;
 using MovieMatch.Application.Ratings;
@@ -51,6 +52,7 @@ builder.Services.AddDbContextFactory<ApplicationDbContext>(options =>
 
 builder.Services.AddScoped<IDataSessionFactory, EfDataSessionFactory>();
 builder.Services.AddScoped<IMovieService, MovieService>();
+builder.Services.AddScoped<ILookupService, LookupService>();
 builder.Services.AddScoped<ICurrentUser, BlazorCurrentUser>();
 builder.Services.AddScoped<IRatingService, RatingService>();
 builder.Services.AddScoped<IReviewService, ReviewService>();
