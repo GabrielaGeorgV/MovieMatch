@@ -158,6 +158,32 @@ internal sealed class MovieRepository(ApplicationDbContext context) : IMovieRepo
             .SingleOrDefaultAsync(cancellationToken);
     }
 
+    public Task<MoviePersonalDetailsData?> GetPersonalDetailsAsync(
+        int movieId,
+        string userId,
+        CancellationToken cancellationToken = default)
+    {
+        var details =
+            from movie in context.Movies.AsNoTracking()
+            where movie.Id == movieId
+            join item in context.WatchlistItems.Where(item => item.UserId == userId)
+                on movie.Id equals item.MovieId into listItems
+            from item in listItems.DefaultIfEmpty()
+            select new MoviePersonalDetailsData(
+                context.Ratings
+                    .Where(rating => rating.MovieId == movie.Id && rating.UserId == userId)
+                    .Select(rating => (int?)rating.Value)
+                    .FirstOrDefault(),
+                (ListType?)item.ListType,
+                item.WatchedAt,
+                context.Reviews
+                    .Where(review => review.MovieId == movie.Id && review.UserId == userId)
+                    .Select(review => (int?)review.Id)
+                    .FirstOrDefault());
+
+        return details.SingleOrDefaultAsync(cancellationToken);
+    }
+
     private static IQueryable<Movie> ApplyViewingFilters(
         IQueryable<Movie> movies,
         int? languageId,
