@@ -9,7 +9,9 @@ internal sealed class MovieRepository(ApplicationDbContext context) : IMovieRepo
         MovieFilter filter,
         CancellationToken cancellationToken = default)
     {
-        var movies = context.Movies.AsNoTracking();
+        var movies = ApplyViewingFilters(
+            context.Movies.AsNoTracking(),
+            filter.LanguageId, filter.YearFrom, filter.YearTo, filter.MaxDuration);
 
         if (!string.IsNullOrEmpty(filter.Title))
         {
@@ -20,26 +22,6 @@ internal sealed class MovieRepository(ApplicationDbContext context) : IMovieRepo
         if (filter.GenreId is int genreId)
         {
             movies = movies.Where(movie => movie.MovieGenres.Any(link => link.GenreId == genreId));
-        }
-
-        if (filter.LanguageId is int languageId)
-        {
-            movies = movies.Where(movie => movie.MovieLanguages.Any(link => link.LanguageId == languageId));
-        }
-
-        if (filter.YearFrom is int yearFrom)
-        {
-            movies = movies.Where(movie => movie.ReleaseYear >= yearFrom);
-        }
-
-        if (filter.YearTo is int yearTo)
-        {
-            movies = movies.Where(movie => movie.ReleaseYear <= yearTo);
-        }
-
-        if (filter.MaxDuration is int maxDuration)
-        {
-            movies = movies.Where(movie => movie.DurationMinutes <= maxDuration);
         }
 
         var totalCount = await movies.CountAsync(cancellationToken);
@@ -99,6 +81,39 @@ internal sealed class MovieRepository(ApplicationDbContext context) : IMovieRepo
             .ToListAsync(cancellationToken);
 
         return new MovieDataPage(items, totalCount);
+    }
+
+    public async Task<IReadOnlyList<MovieRecommendationData>> GetRecommendationCandidatesAsync(
+        string userId,
+        RecommendationFilter filter,
+        CancellationToken cancellationToken = default)
+    {
+        var movies = ApplyViewingFilters(
+            context.Movies.AsNoTracking(),
+            filter.LanguageId, filter.YearFrom, filter.YearTo, filter.MaxDuration)
+            .Where(movie => !context.WatchlistItems.Any(item =>
+                item.UserId == userId && item.MovieId == movie.Id && item.ListType == ListType.Watched));
+
+        return await movies.Select(movie => new MovieRecommendationData(
+            movie.Id,
+            movie.Title,
+            movie.ReleaseYear,
+            movie.DurationMinutes,
+            movie.MovieGenres
+                .OrderBy(link => link.Genre.Name)
+                .ThenBy(link => link.GenreId)
+                .Select(link => new CatalogLookupItem(link.GenreId, link.Genre.Name))
+                .ToArray(),
+            movie.PosterUrl,
+            context.Ratings
+                .Where(rating => rating.MovieId == movie.Id)
+                .Average(rating => (double?)rating.Value),
+            context.WatchlistItems
+                .Where(item => item.UserId == userId && item.MovieId == movie.Id
+                    && item.ListType == ListType.WantToWatch)
+                .Select(item => (ListType?)item.ListType)
+                .FirstOrDefault()))
+            .ToListAsync(cancellationToken);
     }
 
     public Task<Movie?> FindAsync(int movieId, CancellationToken cancellationToken = default)
@@ -167,5 +182,35 @@ internal sealed class MovieRepository(ApplicationDbContext context) : IMovieRepo
                     .FirstOrDefault());
 
         return details.SingleOrDefaultAsync(cancellationToken);
+    }
+
+    private static IQueryable<Movie> ApplyViewingFilters(
+        IQueryable<Movie> movies,
+        int? languageId,
+        int? yearFrom,
+        int? yearTo,
+        int? maxDuration)
+    {
+        if (languageId is int selectedLanguageId)
+        {
+            movies = movies.Where(movie => movie.MovieLanguages.Any(link => link.LanguageId == selectedLanguageId));
+        }
+
+        if (yearFrom is int firstYear)
+        {
+            movies = movies.Where(movie => movie.ReleaseYear >= firstYear);
+        }
+
+        if (yearTo is int lastYear)
+        {
+            movies = movies.Where(movie => movie.ReleaseYear <= lastYear);
+        }
+
+        if (maxDuration is int durationLimit)
+        {
+            movies = movies.Where(movie => movie.DurationMinutes <= durationLimit);
+        }
+
+        return movies;
     }
 }

@@ -35,9 +35,25 @@ internal sealed class EfDataSession(ApplicationDbContext context) : IDataSession
         }
     }
 
-    public async Task SaveChangesInTransactionAsync(
+    public Task SaveChangesInTransactionAsync(
         IsolationLevel isolationLevel,
         Func<CancellationToken, Task> stageChanges,
+        CancellationToken cancellationToken = default)
+    {
+        return ExecuteInTransactionAsync(
+            isolationLevel,
+            async token =>
+            {
+                await stageChanges(token);
+                await SaveChangesAsync(token);
+                return true;
+            },
+            cancellationToken);
+    }
+
+    public async Task<T> ExecuteInTransactionAsync<T>(
+        IsolationLevel isolationLevel,
+        Func<CancellationToken, Task<T>> operation,
         CancellationToken cancellationToken = default)
     {
         try
@@ -45,9 +61,9 @@ internal sealed class EfDataSession(ApplicationDbContext context) : IDataSession
             await using var transaction = await context.Database.BeginTransactionAsync(
                 isolationLevel,
                 cancellationToken);
-            await stageChanges(cancellationToken);
-            await SaveChangesAsync(cancellationToken);
+            var result = await operation(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
+            return result;
         }
         catch (Exception exception) when (IsSqlWriteConflict(exception))
         {
