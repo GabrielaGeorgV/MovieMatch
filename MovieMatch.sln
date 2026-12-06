@@ -9,8 +9,6 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MovieMatch.Application", "M
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MovieMatch.Data", "MovieMatch.Data\MovieMatch.Data.csproj", "{3A2EB108-319A-4C38-B4C3-9B7B22B330CB}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MovieMatch.Domain", "MovieMatch.Domain\MovieMatch.Domain.csproj", "{330E3FEA-EBBB-4FF9-88AA-D9412339214C}"
-EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -29,10 +27,6 @@ Global
 		{3A2EB108-319A-4C38-B4C3-9B7B22B330CB}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{3A2EB108-319A-4C38-B4C3-9B7B22B330CB}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{3A2EB108-319A-4C38-B4C3-9B7B22B330CB}.Release|Any CPU.Build.0 = Release|Any CPU
-		{330E3FEA-EBBB-4FF9-88AA-D9412339214C}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{330E3FEA-EBBB-4FF9-88AA-D9412339214C}.Debug|Any CPU.Build.0 = Debug|Any CPU
-		{330E3FEA-EBBB-4FF9-88AA-D9412339214C}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{330E3FEA-EBBB-4FF9-88AA-D9412339214C}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
