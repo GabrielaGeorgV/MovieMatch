@@ -14,6 +14,7 @@ using MovieMatch.Data.Identity;
 using MovieMatch.Data.Sessions;
 using MovieMatch.Web.Components;
 using MovieMatch.Web.Components.Account;
+using MovieMatch.Web.Data;
 using MovieMatch.Web.Services;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -42,6 +43,10 @@ builder.Services.AddAuthentication(options =>
 
 builder.Services.AddAuthorization();
 
+// Member 5: authorization and account services.
+builder.Services.AddScoped<IAccessGuard, AccessGuard>();
+builder.Services.AddScoped<IAccountService, AccountService>();
+
 // Database.
 var connectionString = builder.Configuration
     .GetConnectionString("DefaultConnection")
@@ -51,6 +56,7 @@ var connectionString = builder.Configuration
 builder.Services.AddDbContextFactory<ApplicationDbContext>(options =>
     options.UseSqlServer(connectionString));
 
+// Application services.
 builder.Services.AddScoped<IDataSessionFactory, EfDataSessionFactory>();
 builder.Services.AddScoped<IMovieService, MovieService>();
 builder.Services.AddScoped<ILookupService, LookupService>();
@@ -60,6 +66,7 @@ builder.Services.AddScoped<IReviewService, ReviewService>();
 builder.Services.AddScoped<IListService, ListService>();
 builder.Services.AddScoped<IPreferenceService, PreferenceService>();
 builder.Services.AddScoped<IRecommendationService, RecommendationService>();
+
 builder.Services.AddDatabaseDeveloperPageExceptionFilter();
 
 // Identity.
@@ -73,10 +80,12 @@ builder.Services.AddIdentityCore<ApplicationUser>(options =>
     options.Password.RequireLowercase = false;
     options.Password.RequireUppercase = false;
     options.Password.RequireNonAlphanumeric = false;
+    options.Password.RequiredUniqueChars = 1;
 })
     .AddRoles<IdentityRole>()
     .AddEntityFrameworkStores<ApplicationDbContext>()
     .AddSignInManager()
+    .AddPasswordValidator<LetterAndDigitPasswordValidator>()
     .AddDefaultTokenProviders();
 
 builder.Services.AddSingleton<
@@ -84,6 +93,23 @@ builder.Services.AddSingleton<
     IdentityNoOpEmailSender>();
 
 var app = builder.Build();
+
+// Seed roles and initial admin account.
+using (var scope = app.Services.CreateScope())
+{
+    var services = scope.ServiceProvider;
+
+    var roleManager = services
+        .GetRequiredService<RoleManager<IdentityRole>>();
+
+    var userManager = services
+        .GetRequiredService<UserManager<ApplicationUser>>();
+
+    await IdentitySeeder.SeedAsync(
+        roleManager,
+        userManager,
+        builder.Configuration);
+}
 
 // Error handling.
 if (app.Environment.IsDevelopment())
