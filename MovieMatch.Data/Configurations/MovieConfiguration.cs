@@ -22,12 +22,6 @@ public class MovieConfiguration : IEntityTypeConfiguration<Movie>
 
         builder.Property(m => m.PosterUrl).HasMaxLength(2048);
 
-        builder.Property(m => m.ImdbId).HasMaxLength(30);
-
-        builder.HasIndex(m => m.ImdbId)
-            .IsUnique()
-            .HasFilter("[ImdbId] IS NOT NULL");
-
         builder.HasIndex(m => m.TmdbId)
             .IsUnique()
             .HasFilter("[TmdbId] IS NOT NULL");
