@@ -1,8 +1,9 @@
+
 using System.Security.Claims;
 using Microsoft.AspNetCore.Components.Authorization;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using MovieMatch.Application.Interfaces;
+using MovieMatch.Data;
 using MovieMatch.Web.Data;
 using ApplicationUser = MovieMatch.Data.Identity.ApplicationUser;
 
@@ -10,69 +11,90 @@ namespace MovieMatch.Web.Services;
 
 public class AccessGuard : IAccessGuard
 {
-	private readonly AuthenticationStateProvider _authenticationStateProvider;
-	private readonly UserManager<ApplicationUser> _userManager;
+    private readonly AuthenticationStateProvider _authenticationStateProvider;
+    private readonly IDbContextFactory<ApplicationDbContext> _contextFactory;
 
-	public AccessGuard(
-		AuthenticationStateProvider authenticationStateProvider,
-		UserManager<ApplicationUser> userManager)
-	{
-		_authenticationStateProvider = authenticationStateProvider;
-		_userManager = userManager;
-	}
+    public AccessGuard(
+        AuthenticationStateProvider authenticationStateProvider,
+        IDbContextFactory<ApplicationDbContext> contextFactory)
+    {
+        _authenticationStateProvider = authenticationStateProvider;
+        _contextFactory = contextFactory;
+    }
 
-	public async Task<bool> RequireUserAsync(
-		CancellationToken cancellationToken = default)
-	{
-		var user = await GetCurrentUserAsync(cancellationToken);
+    public async Task<bool> RequireUserAsync(
+        CancellationToken cancellationToken = default)
+    {
+        var user = await GetCurrentUserAsync(cancellationToken);
 
-		return user is not null && !user.MustChangePassword;
-	}
+        return user is not null && !user.MustChangePassword;
+    }
 
-	public async Task<bool> RequireAdminAsync(
-		CancellationToken cancellationToken = default)
-	{
-		var user = await GetCurrentUserAsync(cancellationToken);
+    public async Task<bool> RequireAdminAsync(
+        CancellationToken cancellationToken = default)
+    {
+        var user = await GetCurrentUserAsync(cancellationToken);
 
-		if (user is null || user.MustChangePassword)
-		{
-			return false;
-		}
+        if (user is null || user.MustChangePassword)
+        {
+            return false;
+        }
 
-		return await _userManager.IsInRoleAsync(user, RoleNames.Admin);
-	}
+        await using var dbContext =
+            await _contextFactory.CreateDbContextAsync(cancellationToken);
 
-	public async Task<bool> MustChangePasswordAsync(
-	CancellationToken cancellationToken = default)
-	{
-		var user = await GetCurrentUserAsync(cancellationToken);
+        var adminRoleId = await dbContext.Roles
+            .Where(role => role.Name == RoleNames.Admin)
+            .Select(role => role.Id)
+            .FirstOrDefaultAsync(cancellationToken);
 
-		return user is not null && user.MustChangePassword;
-	}
+        if (adminRoleId is null)
+        {
+            return false;
+        }
 
-	private async Task<ApplicationUser?> GetCurrentUserAsync(
-		CancellationToken cancellationToken)
-	{
-		var authenticationState =
-			await _authenticationStateProvider.GetAuthenticationStateAsync();
+        return await dbContext.UserRoles.AnyAsync(
+            userRole =>
+                userRole.UserId == user.Id &&
+                userRole.RoleId == adminRoleId,
+            cancellationToken);
+    }
 
-		var principal = authenticationState.User;
+    public async Task<bool> MustChangePasswordAsync(
+        CancellationToken cancellationToken = default)
+    {
+        var user = await GetCurrentUserAsync(cancellationToken);
 
-		if (principal.Identity?.IsAuthenticated != true)
-		{
-			return null;
-		}
+        return user is not null && user.MustChangePassword;
+    }
 
-		var userId = principal.FindFirstValue(ClaimTypes.NameIdentifier);
+    private async Task<ApplicationUser?> GetCurrentUserAsync(
+        CancellationToken cancellationToken)
+    {
+        var authenticationState =
+            await _authenticationStateProvider.GetAuthenticationStateAsync();
 
-		if (string.IsNullOrWhiteSpace(userId))
-		{
-			return null;
-		}
+        var principal = authenticationState.User;
 
-		return await _userManager.Users
-			.FirstOrDefaultAsync(
-				user => user.Id == userId,
-				cancellationToken);
-	}
+        if (principal.Identity?.IsAuthenticated != true)
+        {
+            return null;
+        }
+
+        var userId = principal.FindFirstValue(ClaimTypes.NameIdentifier);
+
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return null;
+        }
+
+        await using var dbContext =
+            await _contextFactory.CreateDbContextAsync(cancellationToken);
+
+        return await dbContext.Users
+            .AsNoTracking()
+            .FirstOrDefaultAsync(
+                user => user.Id == userId,
+                cancellationToken);
+    }
 }

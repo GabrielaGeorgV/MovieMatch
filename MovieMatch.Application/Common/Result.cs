@@ -24,5 +24,8 @@ public sealed class Result<T>
     public static Result<T> Unauthenticated(string message) =>
         new(default, ResultCode.Unauthenticated, message);
 
+    public static Result<T> Forbidden(string message) =>
+    new(default, ResultCode.Forbidden, message);
+
     public static Result<T> Conflict(string message) => new(default, ResultCode.Conflict, message);
 }

@@ -1,5 +1,8 @@
 ﻿@inherits LayoutComponentBase
 @using Microsoft.AspNetCore.Components.Authorization
+@using MovieMatch.Application.Interfaces
+@inject IAccessGuard AccessGuard
+@inject NavigationManager Navigation
 
 <AuthorizeView>
     <Authorized>
@@ -16,3 +19,28 @@
     <a href="" class="reload">Reload</a>
     <a class="dismiss">🗙</a>
 </div>
+
+@code {
+    protected override async Task OnParametersSetAsync()
+    {
+        var currentPath = Navigation
+            .ToBaseRelativePath(Navigation.Uri)
+            .Split('?')[0]
+            .TrimEnd('/');
+
+
+        if (currentPath.Equals(
+            "Account/Manage/ChangePassword",
+            StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        if (await AccessGuard.MustChangePasswordAsync())
+        {
+            Navigation.NavigateTo(
+                "/Account/Manage/ChangePassword",
+                replace: true);
+        }
+    }
+}
