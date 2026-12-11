@@ -6,5 +6,8 @@ public enum ResultCode
     ValidationError,
     NotFound,
     Unauthenticated,
-    Conflict
+    Conflict,
+    Forbidden,
+    ExternalUnavailable,
+    InvalidExternalResponse
 }
