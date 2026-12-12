@@ -16,6 +16,7 @@ using MovieMatch.Web.Components;
 using MovieMatch.Web.Components.Account;
 using MovieMatch.Web.Data;
 using MovieMatch.Web.Services;
+using MovieMatch.Data.Seed;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -109,6 +110,9 @@ using (var scope = app.Services.CreateScope())
         roleManager,
         userManager,
         builder.Configuration);
+
+    await CatalogSeeder.SeedAsync(
+        services.GetRequiredService<IDbContextFactory<ApplicationDbContext>>());
 }
 
 // Error handling.
