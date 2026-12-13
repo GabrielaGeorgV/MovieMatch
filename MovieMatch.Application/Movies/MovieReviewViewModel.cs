@@ -11,6 +11,7 @@ public sealed record MovieReviewViewModel(
 
     internal static MovieReviewViewModel FromStoredReview(
         int id,
+        string? authorDisplayName,
         string text,
         DateTime createdAtUtc,
         DateTime? updatedAtUtc,
@@ -18,7 +19,7 @@ public sealed record MovieReviewViewModel(
     {
         return new MovieReviewViewModel(
             id,
-            "Потребител",
+            string.IsNullOrWhiteSpace(authorDisplayName) ? "Потребител" : authorDisplayName.Trim(),
             DateTime.SpecifyKind(createdAtUtc, DateTimeKind.Utc),
             updatedAtUtc is DateTime updatedAt ? DateTime.SpecifyKind(updatedAt, DateTimeKind.Utc) : null,
             text)

@@ -15,6 +15,16 @@ internal sealed class ReviewRepository(ApplicationDbContext context) : IReviewRe
             cancellationToken);
     }
 
+    public Task<string?> GetAuthorDisplayNameAsync(
+        string userId,
+        CancellationToken cancellationToken = default)
+    {
+        return context.Users
+            .Where(user => user.Id == userId)
+            .Select(user => user.DisplayName)
+            .SingleOrDefaultAsync(cancellationToken);
+    }
+
     public void Add(Review review) => context.Reviews.Add(review);
 
     public void Remove(Review review) => context.Reviews.Remove(review);
