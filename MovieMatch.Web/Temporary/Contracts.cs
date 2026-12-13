@@ -144,21 +144,6 @@ public sealed record UpdateMovieDto(
     IReadOnlyList<int> LanguageIds);
 
 // =====================================================================
-// Жанрове (FR-40) — ще ги направи Член 3
-// =====================================================================
-
-/// <summary>Жанр в администрацията. MovieCount е за предупреждение при изтриване.</summary>
-public sealed record GenreViewModel(int Id, string Name, int MovieCount);
-
-public interface IGenreService
-{
-    Task<Result<IReadOnlyList<GenreViewModel>>> GetAllAsync(CancellationToken ct = default);
-    Task<Result<GenreViewModel>> CreateAsync(string name, CancellationToken ct = default);
-    Task<Result<GenreViewModel>> UpdateAsync(int id, string name, CancellationToken ct = default);
-    Task<Result<bool>> DeleteAsync(int id, CancellationToken ct = default);
-}
-
-// =====================================================================
 // Роли (FR-03) — Член 5 ги прави в клона feature/identity-auth
 // =====================================================================
 

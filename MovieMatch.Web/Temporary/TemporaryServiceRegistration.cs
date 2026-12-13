@@ -20,7 +20,6 @@ public static class TemporaryServiceRegistration
         services.AddScoped<SampleAdminService>();
         services.AddScoped<IAdminMovieService>(sp => sp.GetRequiredService<SampleAdminService>());
         services.AddScoped<IAdminLookupService>(sp => sp.GetRequiredService<SampleAdminService>());
-        services.AddScoped<IGenreService>(sp => sp.GetRequiredService<SampleAdminService>());
 
         services.AddScoped<IAccountService, SampleAccountService>();
         services.AddScoped<IImportService, SampleImportService>();

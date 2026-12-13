@@ -1,8 +1,8 @@
 @page "/admin/genres"
 @attribute [Authorize(Roles = "Admin")]
 @using Microsoft.AspNetCore.Authorization
+@using MovieMatch.Application.Genres
 @using MovieMatch.Web.Components.Shared
-@using MovieMatch.Web.Temporary
 @inject IGenreService GenreService
 
 <PageTitle>Жанрове – Администрация – MovieMatch</PageTitle>
@@ -11,7 +11,7 @@
 <AdminNav />
 
 @* ===== Нов жанр ===== *@
-<form class="add card" @onsubmit="CreateAsync">
+<form class="add card" @onsubmit="CreateAsync" @onsubmit:preventDefault>
     <label class="form-label" for="new-genre">Нов жанр</label>
     <div class="add-row">
         <input id="new-genre" class="form-control" maxlength="50" placeholder="напр. Мюзикъл"
@@ -25,15 +25,15 @@
 <ResultMessage Text="@message" IsError="@messageIsError" />
 
 @* ===== Списък ===== *@
-@if (genres is null)
+@if (genres is null && !messageIsError)
 {
     <p class="muted">Зареждане…</p>
 }
-else if (genres.Count == 0)
+else if (genres is { Count: 0 })
 {
     <p class="muted">Още няма жанрове.</p>
 }
-else
+else if (genres is not null)
 {
     <div class="card table-card">
         <table class="admin-table">
@@ -51,7 +51,7 @@ else
                         <td data-label="Жанр">
                             @if (editingId == genre.Id)
                             {
-                                <form class="rename" @onsubmit="() => RenameAsync(genre)">
+                                <form class="rename" @onsubmit="() => RenameAsync(genre)" @onsubmit:preventDefault>
                                     <label class="visually-hidden" for="@($"rename-{genre.Id}")">Ново име за @genre.Name</label>
                                     <input id="@($"rename-{genre.Id}")" class="form-control" maxlength="50"
                                            @bind="editName" @bind:event="oninput"
@@ -70,28 +70,12 @@ else
                             <span class="badge-pill">@genre.MovieCount</span>
                         </td>
                         <td class="actions">
-                            @if (confirmDeleteId == genre.Id)
-                            {
-                                <span class="confirm-text">Изтриване?</span>
-                                <button type="button" class="btn btn-danger btn-sm" disabled="@busy" @onclick="() => DeleteAsync(genre)">Да, изтрий</button>
-                                <button type="button" class="link-btn" disabled="@busy" @onclick="() => confirmDeleteId = null">Отказ</button>
-                            }
-                            else if (editingId != genre.Id)
+                            @if (editingId != genre.Id)
                             {
                                 <button type="button" class="link-btn" disabled="@busy" @onclick="() => StartEdit(genre)">Преименувай</button>
-                                <button type="button" class="link-btn danger" disabled="@busy" @onclick="() => AskDelete(genre)">Изтрий</button>
                             }
                         </td>
                     </tr>
-                    if (confirmDeleteId == genre.Id)
-                    {
-                        <tr class="confirm-row">
-                            <td colspan="3">
-                                ⚠ „@genre.Name“ ще се махне от @genre.MovieCount @(genre.MovieCount == 1 ? "филм" : "филма")
-                                и от любимите жанрове на потребителите.
-                            </td>
-                        </tr>
-                    }
                 }
             </tbody>
         </table>
@@ -107,7 +91,6 @@ else
     private string editName = "";
     private string? editError;
 
-    private int? confirmDeleteId;
     private bool busy;
     private string? message;
     private bool messageIsError;
@@ -165,7 +148,6 @@ else
     private void StartEdit(GenreViewModel genre)
     {
         message = editError = null;
-        confirmDeleteId = null;
         editingId = genre.Id;
         editName = genre.Name;
     }
@@ -206,45 +188,4 @@ else
         }
     }
 
-    // ===== Изтриване =====
-
-    private void AskDelete(GenreViewModel genre)
-    {
-        message = null;
-        editingId = null;
-        confirmDeleteId = genre.Id;
-    }
-
-    private async Task DeleteAsync(GenreViewModel genre)
-    {
-        if (busy) return;
-        busy = true;
-        message = null;
-        try
-        {
-            var deleted = await GenreService.DeleteAsync(genre.Id);
-            if (deleted.IsSuccess)
-            {
-                message = $"Жанрът „{genre.Name}“ е изтрит.";
-                messageIsError = false;
-                await LoadAsync();
-            }
-            else
-            {
-                // Напр. „… е единственият жанр на „Урок“ …“
-                message = deleted.Message ?? "Жанрът не можа да се изтрие.";
-                messageIsError = true;
-            }
-            confirmDeleteId = null;
-        }
-        catch (Exception)
-        {
-            message = "Нещо се обърка. Опитайте отново.";
-            messageIsError = true;
-        }
-        finally
-        {
-            busy = false;
-        }
-    }
 }

@@ -9,6 +9,8 @@ internal sealed class EfDataSession(ApplicationDbContext context) : IDataSession
 {
     public IMovieRepository Movies { get; } = new MovieRepository(context);
 
+    public IGenreRepository Genres { get; } = new GenreRepository(context);
+
     public ICatalogLookupRepository CatalogLookups { get; } = new CatalogLookupRepository(context);
 
     public IRatingRepository Ratings { get; } = new RatingRepository(context);

@@ -1,6 +1,7 @@
 @page "/admin"
 @attribute [Authorize(Roles = "Admin")]
 @using Microsoft.AspNetCore.Authorization
+@using MovieMatch.Application.Genres
 @using MovieMatch.Web.Components.Shared
 @using MovieMatch.Web.Temporary
 @inject IAdminMovieService MovieService

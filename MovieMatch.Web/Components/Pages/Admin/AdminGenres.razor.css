@@ -26,17 +26,6 @@
         padding: 0.4rem 0.75rem;
     }
 
-.confirm-row td {
-    color: var(--danger);
-    font-size: 0.88rem;
-    background: rgba(255, 122, 112, 0.06);
-}
-
-.confirm-text {
-    font-weight: 600;
-    margin-right: 0.4rem;
-}
-
 .btn-sm {
     padding: 0.3rem 0.8rem;
     font-size: 0.85rem;
