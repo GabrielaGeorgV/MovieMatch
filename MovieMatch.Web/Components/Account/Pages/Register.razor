@@ -5,6 +5,8 @@
 @using System.Text.Encodings.Web
 @using Microsoft.AspNetCore.Identity
 @using Microsoft.AspNetCore.WebUtilities
+@using MovieMatch.Web.Data
+@using ApplicationUser = MovieMatch.Data.Identity.ApplicationUser
 
 @inject UserManager<ApplicationUser> UserManager
 @inject IUserStore<ApplicationUser> UserStore
@@ -79,12 +81,25 @@
         var result = await UserManager.CreateAsync(user, Input.Password);
 
         if (!result.Succeeded)
-        {
-            identityErrors = result.Errors;
-            return;
-        }
+{
+    identityErrors = result.Errors;
+    return;
+}
 
-        Logger.LogInformation("User created a new account with password.");
+// Assign the default User role
+var roleResult = await UserManager.AddToRoleAsync(
+    user,
+    RoleNames.User);
+
+if (!roleResult.Succeeded)
+{
+    await UserManager.DeleteAsync(user);
+
+    identityErrors = roleResult.Errors;
+    return;
+}
+
+Logger.LogInformation("User created a new account with password and User role.");
 
         var userId = await UserManager.GetUserIdAsync(user);
         var code = await UserManager.GenerateEmailConfirmationTokenAsync(user);

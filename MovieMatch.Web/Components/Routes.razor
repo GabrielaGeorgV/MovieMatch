@@ -1,9 +1,19 @@
-﻿@using MovieMatch.Web.Components.Account.Shared
+﻿@using Microsoft.AspNetCore.Components.Authorization
+@using MovieMatch.Web.Components.Account.Shared
+@using MovieMatch.Web.Components.Account.Pages
+
 <Router AppAssembly="typeof(Program).Assembly">
     <Found Context="routeData">
         <AuthorizeRouteView RouteData="routeData" DefaultLayout="typeof(Layout.MainLayout)">
-            <NotAuthorized>
-                <RedirectToLogin />
+            <NotAuthorized Context="authState">
+                @if (authState.User.Identity?.IsAuthenticated == true)
+                {
+                    <AccessDenied />
+                }
+                else
+                {
+                    <RedirectToLogin />
+                }
             </NotAuthorized>
         </AuthorizeRouteView>
         <FocusOnNavigate RouteData="routeData" Selector="h1" />
