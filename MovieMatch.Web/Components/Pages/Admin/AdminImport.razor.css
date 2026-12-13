@@ -1,0 +1,265 @@
+/* ===== Стъпки ===== */
+.steps {
+    list-style: none;
+    padding: 0;
+    margin: 0 0 1.25rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+    .steps li {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.45rem;
+        padding: 0.35rem 0.9rem 0.35rem 0.4rem;
+        border-radius: 999px;
+        border: 1px solid var(--border);
+        color: var(--text-muted);
+        font-weight: 600;
+        font-size: 0.9rem;
+    }
+
+.num {
+    display: inline-grid;
+    place-items: center;
+    width: 1.6rem;
+    height: 1.6rem;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.08);
+    font-size: 0.8rem;
+}
+
+.steps li.current {
+    color: var(--accent);
+    border-color: rgba(46, 230, 182, 0.55);
+    background: rgba(46, 230, 182, 0.08);
+}
+
+    .steps li.current .num {
+        background: var(--gradient);
+        color: var(--accent-text);
+    }
+
+.steps li.done .num::before {
+    content: "✓";
+}
+
+.steps li.done .num {
+    font-size: 0;
+    color: var(--accent);
+}
+
+    .steps li.done .num::before {
+        font-size: 0.8rem;
+    }
+
+/* ===== Търсене ===== */
+.search-card {
+    margin-bottom: 1rem;
+}
+
+    .search-card h2,
+    .results h2,
+    .preview h2 {
+        font-size: 1.15rem;
+    }
+
+.search {
+    display: flex;
+    gap: 0.5rem;
+}
+
+    .search .form-control {
+        border-radius: 999px;
+        padding-left: 1.1rem;
+    }
+
+.hint {
+    font-size: 0.85rem;
+    margin: 0.5rem 0 0;
+}
+
+.external-error {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem 0.9rem;
+    padding: 0.75rem 1rem;
+    margin-bottom: 1rem;
+    border-radius: var(--radius-sm);
+    border: 1px solid rgba(255, 122, 112, 0.45);
+    background: rgba(255, 122, 112, 0.08);
+    color: var(--danger);
+}
+
+    .external-error .text {
+        flex: 1 1 16rem;
+    }
+
+/* ===== Резултати ===== */
+.results {
+    margin-bottom: 1rem;
+}
+
+    .results h2 {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+    }
+
+.result-list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: grid;
+    gap: 0.5rem;
+}
+
+.result {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem 1rem;
+    padding: 0.7rem 1rem;
+}
+
+    .result.selected {
+        border-color: rgba(46, 230, 182, 0.55);
+    }
+
+.thumb {
+    flex: none;
+    width: 2.6rem;
+    aspect-ratio: 2 / 3;
+    border-radius: 6px;
+    display: grid;
+    place-items: center;
+    font-weight: 800;
+    background: linear-gradient(160deg, #2f5f9a, #152a45);
+}
+
+.result-main {
+    flex: 1 1 12rem;
+    display: flex;
+    flex-direction: column;
+}
+
+    .result-main .muted {
+        font-size: 0.85rem;
+    }
+
+/* ===== Преглед ===== */
+.preview {
+    max-width: 900px;
+}
+
+.preview-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.25rem 1rem;
+}
+
+    .preview-head h2 {
+        margin: 0;
+    }
+
+.grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.1rem 1.25rem;
+    margin-top: 1rem;
+}
+
+.field {
+    min-width: 0;
+}
+
+    .field.wide {
+        grid-column: 1 / -1;
+    }
+
+fieldset.field {
+    border: none;
+    margin: 0;
+    padding: 0;
+}
+
+    .field .hint {
+        font-weight: 400;
+        font-size: 0.82rem;
+    }
+
+/* „липсва“ — TMDB не е дал стойност. Жълто + текст, не само цвят. */
+.missing-tag {
+    display: inline-block;
+    margin-left: 0.35rem;
+    padding: 0.05rem 0.5rem;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: var(--rating);
+    background: rgba(255, 200, 87, 0.12);
+    border: 1px solid rgba(255, 200, 87, 0.4);
+}
+
+.new-tag {
+    margin-left: 0.35rem;
+    font-style: normal;
+    font-size: 0.7rem;
+    font-weight: 700;
+    padding: 0.02rem 0.4rem;
+    border-radius: 999px;
+    color: var(--accent-text);
+    background: var(--rating);
+}
+
+.form-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-top: 1.5rem;
+    padding-top: 1.25rem;
+    border-top: 1px solid var(--border);
+}
+
+/* ===== Готово ===== */
+.done {
+    text-align: center;
+    padding: 2.5rem 1.5rem;
+}
+
+.done-icon {
+    font-size: 2.5rem;
+    margin: 0 0 0.5rem;
+}
+
+.done-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.5rem;
+    margin-top: 1rem;
+}
+
+.btn-sm {
+    padding: 0.3rem 0.8rem;
+    font-size: 0.85rem;
+}
+
+@media (max-width: 640px) {
+    .grid {
+        grid-template-columns: 1fr;
+    }
+
+    .search {
+        flex-wrap: wrap;
+    }
+
+        .search .btn {
+            width: 100%;
+        }
+}
