@@ -1,84 +1,96 @@
-// ВРЕМЕННО. Роли „Администратор“ в паметта, докато ролите на Член 5 (клон feature/identity-auth) не влязат в master (FR-03).
-// Потребителите се взимат от ИСТИНСКАТА база (Identity) — това са хората, които са се регистрирали.
-// Кой е администратор се пази само в паметта. Първият, който отвори страницата с роли, става администратор.
+// ВРЕМЕННО (FR-03). Страницата „Роли“ (Член 2) очаква GetUsersAsync и Result, а услугата на Член 5
+// засега има само ChangeAdminRoleAsync, който връща bool. Докато Член 5 не я смени, тази обвивка
+// работи направо с ИСТИНСКИТЕ роли от базата (Identity) през UserManager. Нищо не се пази в паметта.
+// Когато Член 5 качи новата си услуга: смени @using в AdminRoles.razor и AdminHome.razor и изтрий този файл.
+//
+// Важно: човек, на когото току-що е дадена или отнета ролята, трябва да излезе и да влезе отново,
+// за да се смени менюто и достъпът му.
 
 using System.Security.Claims;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using AppUser = MovieMatch.Data.Identity.ApplicationUser;
 
 namespace MovieMatch.Web.Temporary;
 
 internal sealed class SampleAccountService(
     AuthenticationStateProvider authenticationStateProvider,
-    UserManager<MovieMatch.Data.Identity.ApplicationUser> userManager,
-    SampleStore store) : IAccountService
+    UserManager<AppUser> userManager) : IAccountService
 {
+    private const string AdminRole = "Admin"; // същото като RoleNames.Admin на Член 5
+
     public async Task<Result<IReadOnlyList<UserViewModel>>> GetUsersAsync(CancellationToken ct = default)
     {
-        string? myId = await CurrentUserIdAsync();
-        if (myId is null)
+        var me = await CurrentUserAsync();
+        if (me is null)
             return Result<IReadOnlyList<UserViewModel>>.Unauthenticated();
+        if (!me.IsInRole(AdminRole))
+            return Result<IReadOnlyList<UserViewModel>>.Forbidden("Само администратор може да вижда ролите.");
+
+        string? myId = me.FindFirstValue(ClaimTypes.NameIdentifier);
 
         var users = await userManager.Users
             .OrderBy(u => u.Email)
-            .Select(u => new { u.Id, u.Email, u.UserName })
             .ToListAsync(ct);
 
-        lock (store.Sync)
-        {
-            // Временно: ако още няма администратор, първият влязъл става такъв.
-            if (store.AdminUserIds.Count == 0)
-                store.AdminUserIds.Add(myId);
+        var admins = (await userManager.GetUsersInRoleAsync(AdminRole))
+            .Select(u => u.Id)
+            .ToHashSet();
 
-            IReadOnlyList<UserViewModel> result = users
-                .Select(u => new UserViewModel(
-                    u.Id,
-                    u.Email ?? u.UserName ?? "(без имейл)",
-                    store.AdminUserIds.Contains(u.Id),
-                    u.Id == myId))
-                .ToList();
+        IReadOnlyList<UserViewModel> result = users
+            .Select(u => new UserViewModel(
+                u.Id,
+                u.Email ?? u.UserName ?? "(без имейл)",
+                admins.Contains(u.Id),
+                u.Id == myId))
+            .ToList();
 
-            return Result<IReadOnlyList<UserViewModel>>.Success(result);
-        }
+        return Result<IReadOnlyList<UserViewModel>>.Success(result);
     }
 
     public async Task<Result<bool>> ChangeAdminRoleAsync(string targetUserId, bool grant, CancellationToken ct = default)
     {
-        await Task.Delay(150, ct);
-
-        string? myId = await CurrentUserIdAsync();
-        if (myId is null)
+        var me = await CurrentUserAsync();
+        if (me is null)
             return Result<bool>.Unauthenticated();
+        if (!me.IsInRole(AdminRole))
+            return Result<bool>.Forbidden("Само администратор може да променя ролите.");
 
-        if (await userManager.FindByIdAsync(targetUserId) is null)
+        var target = await userManager.FindByIdAsync(targetUserId);
+        if (target is null)
             return Result<bool>.NotFound("Потребителят не е намерен.");
 
-        lock (store.Sync)
+        bool isAdmin = await userManager.IsInRoleAsync(target, AdminRole);
+
+        if (grant)
         {
-            if (!store.AdminUserIds.Contains(myId))
-                return Result<bool>.Forbidden("Само администратор може да променя ролите.");
+            if (isAdmin)
+                return Result<bool>.Success(true); // вече е администратор
 
-            if (grant)
-            {
-                store.AdminUserIds.Add(targetUserId); // повторно даване не прави нищо
-                return Result<bool>.Success(true);
-            }
-
-            // Последният администратор не може да загуби ролята си (FR-03).
-            if (store.AdminUserIds.Count == 1 && store.AdminUserIds.Contains(targetUserId))
-                return Result<bool>.Conflict("Това е последният администратор и не може да загуби ролята си.");
-
-            store.AdminUserIds.Remove(targetUserId);
-            return Result<bool>.Success(true);
+            var added = await userManager.AddToRoleAsync(target, AdminRole);
+            return added.Succeeded
+                ? Result<bool>.Success(true)
+                : Result<bool>.Conflict("Ролята не можа да се даде. Опитайте отново.");
         }
+
+        if (!isAdmin)
+            return Result<bool>.Success(true); // и без това не е администратор
+
+        // Последният администратор не може да загуби ролята си (FR-03).
+        var admins = await userManager.GetUsersInRoleAsync(AdminRole);
+        if (admins.Count <= 1)
+            return Result<bool>.Conflict("Това е последният администратор и не може да загуби ролята си.");
+
+        var removed = await userManager.RemoveFromRoleAsync(target, AdminRole);
+        return removed.Succeeded
+            ? Result<bool>.Success(true)
+            : Result<bool>.Conflict("Ролята не можа да се отнеме. Опитайте отново.");
     }
 
-    private async Task<string?> CurrentUserIdAsync()
+    private async Task<ClaimsPrincipal?> CurrentUserAsync()
     {
         var user = (await authenticationStateProvider.GetAuthenticationStateAsync()).User;
-        return user.Identity?.IsAuthenticated == true
-            ? user.FindFirstValue(ClaimTypes.NameIdentifier)
-            : null;
+        return user.Identity?.IsAuthenticated == true ? user : null;
     }
 }

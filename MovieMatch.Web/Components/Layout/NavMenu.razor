@@ -25,9 +25,8 @@
                 </Authorized>
             </AuthorizeView>
 
-            @* ВРЕМЕННО: всеки влязъл вижда „Администрация“, защото ролите още ги няма.
-               TODO (M2-09): когато Член 5 добави ролите, върни <AuthorizeView Roles="Admin"> тук. *@
-            <AuthorizeView>
+            @* Само за администратори (ролята Admin на Член 5). *@
+            <AuthorizeView Roles="Admin">
                 <Authorized>
                     <NavLink href="admin">Администрация</NavLink>
                 </Authorized>
@@ -39,7 +38,7 @@
                         <NavLink href="Account/Manage" class="user-name">@context.User.Identity?.Name</NavLink>
                         <form action="Account/Logout" method="post">
                             <AntiforgeryToken />
-                            <input type="hidden" name="ReturnUrl" value="@currentUrl" />
+                            <input type="hidden" name="ReturnUrl" value="@($"/{currentUrl}")" />
                             <button type="submit" class="btn btn-outline">Изход</button>
                         </form>
                     </Authorized>

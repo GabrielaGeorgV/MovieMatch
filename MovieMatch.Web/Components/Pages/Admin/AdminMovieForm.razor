@@ -1,7 +1,6 @@
 @page "/admin/movies/new"
 @page "/admin/movies/{Id:int}/edit"
-@* TODO (M2-09): когато Член 5 добави ролите, смени на [Authorize(Roles = "Admin")]. *@
-@attribute [Authorize]
+@attribute [Authorize(Roles = "Admin")]
 @using Microsoft.AspNetCore.Authorization
 @using MovieMatch.Web.Components.Shared
 @using MovieMatch.Web.Temporary

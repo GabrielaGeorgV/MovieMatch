@@ -31,7 +31,7 @@ internal sealed class SampleImportService(
             ["Драма"], ["Английски"]),
         new(13, "Форест Гъмп", 1994, 142,
             "Простодушен, но добър човек преминава през няколко десетилетия от американската история.",
-            ["Комедия", "Драма", "Романтика"], ["Английски"]),
+            ["Комедия", "Драма", "Романс"], ["Английски"]),
         new(9000001, "Аферим!", 2015, null,
             "Полицай и синът му търсят избягал роб из Влашко през XIX век.",
             ["Драма", "Уестърн", "Исторически"], ["Румънски"]),
@@ -40,15 +40,15 @@ internal sealed class SampleImportService(
         new(238, "Кръстникът", 1972, 175, null,
             ["Драма", "Криминален"], ["Английски", "Италиански"]),
         new(603, "Матрицата", 1999, 136, null,
-            ["Екшън", "Фантастика"], ["Английски"])
+            ["Екшън", "Научна-фантастика"], ["Английски"])
     ];
 
     public async Task<Result<IReadOnlyList<ImportSearchItemViewModel>>> SearchAsync(string term, CancellationToken ct = default)
     {
         await Task.Delay(600, ct); // като истинска заявка по интернет
 
-        if (!await IsSignedInAsync())
-            return Result<IReadOnlyList<ImportSearchItemViewModel>>.Unauthenticated();
+        if (!await IsAdminAsync())
+            return Result<IReadOnlyList<ImportSearchItemViewModel>>.Forbidden(NotAdminMessage);
 
         string clean = (term ?? "").Trim();
         if (clean.Length == 0)
@@ -81,8 +81,8 @@ internal sealed class SampleImportService(
     {
         await Task.Delay(600, ct);
 
-        if (!await IsSignedInAsync())
-            return Result<ImportPreviewViewModel>.Unauthenticated();
+        if (!await IsAdminAsync())
+            return Result<ImportPreviewViewModel>.Forbidden(NotAdminMessage);
 
         var movie = FakeTmdb.FirstOrDefault(m => m.TmdbId == tmdbId);
         if (movie is null)
@@ -106,8 +106,8 @@ internal sealed class SampleImportService(
     {
         await Task.Delay(300, ct);
 
-        if (!await IsSignedInAsync())
-            return Result<ImportResultViewModel>.Unauthenticated();
+        if (!await IsAdminAsync())
+            return Result<ImportResultViewModel>.Forbidden(NotAdminMessage);
 
         var errors = Validate(dto);
         if (errors.Count > 0)
@@ -190,6 +190,12 @@ internal sealed class SampleImportService(
     private int? ExistingId(int tmdbId) =>
         store.Movies.FirstOrDefault(m => m.TmdbId == tmdbId)?.Id;
 
-    private async Task<bool> IsSignedInAsync() =>
-        (await authenticationStateProvider.GetAuthenticationStateAsync()).User.Identity?.IsAuthenticated == true;
+    private const string NotAdminMessage = "Само администратор може да прави това.";
+
+    /// <summary>Влязъл ли е потребителят и има ли истинската роля Admin (на Член 5).</summary>
+    private async Task<bool> IsAdminAsync()
+    {
+        var user = (await authenticationStateProvider.GetAuthenticationStateAsync()).User;
+        return user.Identity?.IsAuthenticated == true && user.IsInRole("Admin");
+    }
 }

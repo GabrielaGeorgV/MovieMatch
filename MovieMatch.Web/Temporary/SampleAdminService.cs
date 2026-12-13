@@ -1,5 +1,5 @@
 // ВРЕМЕННО. Администрация на филми и жанрове (FR-40, FR-44) в паметта, докато Член 3 не качи своите услуги.
-// ВНИМАНИЕ: тук НЕ се проверява дали потребителят е администратор, защото ролите на Член 5 още не са в master.
+// Проверява истинската роля Admin на Член 5.
 // Промените НЕ стигат до базата, затова не се виждат в каталога.
 
 using System.Globalization;
@@ -70,8 +70,8 @@ internal sealed class SampleAdminService(AuthenticationStateProvider authenticat
     async Task<Result<AdminMovieViewModel>> IAdminMovieService.CreateAsync(CreateMovieDto dto, CancellationToken ct)
     {
         await Task.Delay(150, ct);
-        if (!await IsSignedInAsync())
-            return Result<AdminMovieViewModel>.Unauthenticated();
+        if (!await IsAdminAsync())
+            return Result<AdminMovieViewModel>.Forbidden(NotAdminMessage);
 
         lock (store.Sync)
         {
@@ -99,8 +99,8 @@ internal sealed class SampleAdminService(AuthenticationStateProvider authenticat
     async Task<Result<AdminMovieViewModel>> IAdminMovieService.UpdateAsync(int id, UpdateMovieDto dto, CancellationToken ct)
     {
         await Task.Delay(150, ct);
-        if (!await IsSignedInAsync())
-            return Result<AdminMovieViewModel>.Unauthenticated();
+        if (!await IsAdminAsync())
+            return Result<AdminMovieViewModel>.Forbidden(NotAdminMessage);
 
         lock (store.Sync)
         {
@@ -132,8 +132,8 @@ internal sealed class SampleAdminService(AuthenticationStateProvider authenticat
     async Task<Result<bool>> IAdminMovieService.DeleteAsync(int id, CancellationToken ct)
     {
         await Task.Delay(150, ct);
-        if (!await IsSignedInAsync())
-            return Result<bool>.Unauthenticated();
+        if (!await IsAdminAsync())
+            return Result<bool>.Forbidden(NotAdminMessage);
 
         lock (store.Sync)
         {
@@ -204,8 +204,8 @@ internal sealed class SampleAdminService(AuthenticationStateProvider authenticat
     async Task<Result<GenreViewModel>> IGenreService.CreateAsync(string name, CancellationToken ct)
     {
         await Task.Delay(150, ct);
-        if (!await IsSignedInAsync())
-            return Result<GenreViewModel>.Unauthenticated();
+        if (!await IsAdminAsync())
+            return Result<GenreViewModel>.Forbidden(NotAdminMessage);
 
         lock (store.Sync)
         {
@@ -221,8 +221,8 @@ internal sealed class SampleAdminService(AuthenticationStateProvider authenticat
     async Task<Result<GenreViewModel>> IGenreService.UpdateAsync(int id, string name, CancellationToken ct)
     {
         await Task.Delay(150, ct);
-        if (!await IsSignedInAsync())
-            return Result<GenreViewModel>.Unauthenticated();
+        if (!await IsAdminAsync())
+            return Result<GenreViewModel>.Forbidden(NotAdminMessage);
 
         lock (store.Sync)
         {
@@ -241,8 +241,8 @@ internal sealed class SampleAdminService(AuthenticationStateProvider authenticat
     async Task<Result<bool>> IGenreService.DeleteAsync(int id, CancellationToken ct)
     {
         await Task.Delay(150, ct);
-        if (!await IsSignedInAsync())
-            return Result<bool>.Unauthenticated();
+        if (!await IsAdminAsync())
+            return Result<bool>.Forbidden(NotAdminMessage);
 
         lock (store.Sync)
         {
@@ -338,6 +338,12 @@ internal sealed class SampleAdminService(AuthenticationStateProvider authenticat
     private static string? Clean(string? text) =>
         string.IsNullOrWhiteSpace(text) ? null : text.Trim();
 
-    private async Task<bool> IsSignedInAsync() =>
-        (await authenticationStateProvider.GetAuthenticationStateAsync()).User.Identity?.IsAuthenticated == true;
+    private const string NotAdminMessage = "Само администратор може да прави това.";
+
+    /// <summary>Влязъл ли е потребителят и има ли истинската роля Admin (на Член 5).</summary>
+    private async Task<bool> IsAdminAsync()
+    {
+        var user = (await authenticationStateProvider.GetAuthenticationStateAsync()).User;
+        return user.Identity?.IsAuthenticated == true && user.IsInRole("Admin");
+    }
 }
