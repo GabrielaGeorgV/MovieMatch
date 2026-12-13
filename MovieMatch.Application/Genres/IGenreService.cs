@@ -10,4 +10,6 @@ public interface IGenreService
     Task<Result<LookupItem>> CreateAsync(string? name, CancellationToken cancellationToken = default);
 
     Task<Result<LookupItem>> UpdateAsync(int id, string? name, CancellationToken cancellationToken = default);
+
+    Task<Result<bool>> DeleteAsync(int id, CancellationToken cancellationToken = default);
 }

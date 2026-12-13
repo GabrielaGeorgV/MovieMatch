@@ -10,5 +10,11 @@ public interface IGenreRepository
 
     Task<bool> NameExistsAsync(string name, int? excludedId, CancellationToken cancellationToken = default);
 
+    Task<bool> IsOnlyGenreForAnyMovieAsync(int id, CancellationToken cancellationToken = default);
+
+    Task RemoveLinksAsync(int id, CancellationToken cancellationToken = default);
+
     void Add(Genre genre);
+
+    void Remove(Genre genre);
 }

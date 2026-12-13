@@ -70,12 +70,27 @@ else if (genres is not null)
                             <span class="badge-pill">@genre.MovieCount</span>
                         </td>
                         <td class="actions">
-                            @if (editingId != genre.Id)
+                            @if (confirmDeleteId == genre.Id)
+                            {
+                                <span>Изтриване?</span>
+                                <button type="button" class="btn btn-danger btn-sm" disabled="@busy" @onclick="() => DeleteAsync(genre)">Да, изтрий</button>
+                                <button type="button" class="link-btn" disabled="@busy" @onclick="() => confirmDeleteId = null">Отказ</button>
+                            }
+                            else if (editingId != genre.Id)
                             {
                                 <button type="button" class="link-btn" disabled="@busy" @onclick="() => StartEdit(genre)">Преименувай</button>
+                                <button type="button" class="link-btn danger" disabled="@busy" @onclick="() => AskDelete(genre.Id)">Изтрий</button>
                             }
                         </td>
                     </tr>
+                    if (confirmDeleteId == genre.Id)
+                    {
+                        <tr>
+                            <td colspan="3">
+                                Жанрът „@genre.Name“ ще бъде премахнат от свързаните филми и от любимите жанрове на потребителите.
+                            </td>
+                        </tr>
+                    }
                 }
             </tbody>
         </table>
@@ -91,6 +106,7 @@ else if (genres is not null)
     private string editName = "";
     private string? editError;
 
+    private int? confirmDeleteId;
     private bool busy;
     private string? message;
     private bool messageIsError;
@@ -148,6 +164,7 @@ else if (genres is not null)
     private void StartEdit(GenreViewModel genre)
     {
         message = editError = null;
+        confirmDeleteId = null;
         editingId = genre.Id;
         editName = genre.Name;
     }
@@ -188,4 +205,42 @@ else if (genres is not null)
         }
     }
 
+    private void AskDelete(int id)
+    {
+        message = null;
+        CancelEdit();
+        confirmDeleteId = id;
+    }
+
+    private async Task DeleteAsync(GenreViewModel genre)
+    {
+        if (busy) return;
+        busy = true;
+        message = null;
+        try
+        {
+            var deleted = await GenreService.DeleteAsync(genre.Id);
+            if (deleted.IsSuccess)
+            {
+                message = $"Жанрът „{genre.Name}“ е изтрит.";
+                messageIsError = false;
+                await LoadAsync();
+            }
+            else
+            {
+                message = deleted.Message ?? "Жанрът не можа да се изтрие.";
+                messageIsError = true;
+            }
+        }
+        catch (Exception)
+        {
+            message = "Нещо се обърка. Опитайте отново.";
+            messageIsError = true;
+        }
+        finally
+        {
+            confirmDeleteId = null;
+            busy = false;
+        }
+    }
 }

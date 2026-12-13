@@ -24,5 +24,21 @@ internal sealed class GenreRepository(ApplicationDbContext context) : IGenreRepo
         return context.Genres.AnyAsync(genre => genre.Name == name && genre.Id != excludedId, cancellationToken);
     }
 
+    public Task<bool> IsOnlyGenreForAnyMovieAsync(int id, CancellationToken cancellationToken = default)
+    {
+        return context.MovieGenres
+            .Where(link => link.GenreId == id)
+            .AnyAsync(link => !context.MovieGenres.Any(other =>
+                other.MovieId == link.MovieId && other.GenreId != id), cancellationToken);
+    }
+
+    public async Task RemoveLinksAsync(int id, CancellationToken cancellationToken = default)
+    {
+        await context.MovieGenres.Where(link => link.GenreId == id).ExecuteDeleteAsync(cancellationToken);
+        await context.UserPreferredGenres.Where(link => link.GenreId == id).ExecuteDeleteAsync(cancellationToken);
+    }
+
     public void Add(Genre genre) => context.Genres.Add(genre);
+
+    public void Remove(Genre genre) => context.Genres.Remove(genre);
 }
