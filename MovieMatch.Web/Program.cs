@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using MovieMatch.Application.Genres;
 using MovieMatch.Application.Interfaces;
 using MovieMatch.Application.Lists;
 using MovieMatch.Application.Lookups;
@@ -59,6 +60,7 @@ builder.Services.AddDbContextFactory<ApplicationDbContext>(options =>
 // Application services.
 builder.Services.AddScoped<IDataSessionFactory, EfDataSessionFactory>();
 builder.Services.AddScoped<IMovieService, MovieService>();
+builder.Services.AddScoped<IGenreService, GenreService>();
 builder.Services.AddScoped<ILookupService, LookupService>();
 builder.Services.AddScoped<ICurrentUser, BlazorCurrentUser>();
 builder.Services.AddScoped<IRatingService, RatingService>();

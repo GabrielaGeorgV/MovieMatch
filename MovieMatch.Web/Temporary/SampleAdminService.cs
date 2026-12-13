@@ -8,11 +8,10 @@ using Microsoft.AspNetCore.Components.Authorization;
 namespace MovieMatch.Web.Temporary;
 
 internal sealed class SampleAdminService(AuthenticationStateProvider authenticationStateProvider, SampleStore store)
-    : IAdminMovieService, IAdminLookupService, IGenreService
+    : IAdminMovieService, IAdminLookupService
 {
     private const int MaxTitleLength = 200;
     private const int MaxDescriptionLength = 4000; // не е уточнено в документите — наше предложение
-    private const int MaxGenreNameLength = 50;
 
     private static readonly StringComparer BulgarianComparer =
         StringComparer.Create(CultureInfo.GetCultureInfo("bg-BG"), ignoreCase: true);
@@ -184,111 +183,6 @@ internal sealed class SampleAdminService(AuthenticationStateProvider authenticat
     }
 
     // =====================================================================
-    // Жанрове
-    // =====================================================================
-
-    public async Task<Result<IReadOnlyList<GenreViewModel>>> GetAllAsync(CancellationToken ct = default)
-    {
-        await Task.Delay(100, ct);
-
-        lock (store.Sync)
-        {
-            IReadOnlyList<GenreViewModel> list = store.Genres
-                .OrderBy(g => g.Name, BulgarianComparer)
-                .Select(ToGenreViewModel)
-                .ToList();
-            return Result<IReadOnlyList<GenreViewModel>>.Success(list);
-        }
-    }
-
-    async Task<Result<GenreViewModel>> IGenreService.CreateAsync(string name, CancellationToken ct)
-    {
-        await Task.Delay(150, ct);
-        if (!await IsAdminAsync())
-            return Result<GenreViewModel>.Forbidden(NotAdminMessage);
-
-        lock (store.Sync)
-        {
-            if (ValidateGenreName(name, exceptId: null) is string error)
-                return Result<GenreViewModel>.Invalid("Name", error);
-
-            var genre = new LookupItem(store.NextGenreId(), name.Trim());
-            store.Genres.Add(genre);
-            return Result<GenreViewModel>.Success(ToGenreViewModel(genre));
-        }
-    }
-
-    async Task<Result<GenreViewModel>> IGenreService.UpdateAsync(int id, string name, CancellationToken ct)
-    {
-        await Task.Delay(150, ct);
-        if (!await IsAdminAsync())
-            return Result<GenreViewModel>.Forbidden(NotAdminMessage);
-
-        lock (store.Sync)
-        {
-            int index = store.Genres.FindIndex(g => g.Id == id);
-            if (index < 0)
-                return Result<GenreViewModel>.NotFound("Жанрът не е намерен. Може би е изтрит.");
-
-            if (ValidateGenreName(name, exceptId: id) is string error)
-                return Result<GenreViewModel>.Invalid("Name", error);
-
-            store.Genres[index] = new LookupItem(id, name.Trim());
-            return Result<GenreViewModel>.Success(ToGenreViewModel(store.Genres[index]));
-        }
-    }
-
-    async Task<Result<bool>> IGenreService.DeleteAsync(int id, CancellationToken ct)
-    {
-        await Task.Delay(150, ct);
-        if (!await IsAdminAsync())
-            return Result<bool>.Forbidden(NotAdminMessage);
-
-        lock (store.Sync)
-        {
-            var genre = store.Genres.FirstOrDefault(g => g.Id == id);
-            if (genre is null)
-                return Result<bool>.NotFound("Жанрът не е намерен. Може би вече е изтрит.");
-
-            // Не позволяваме филм да остане без жанр (т. 4.1 от архитектурата).
-            var onlyThisGenre = store.Movies.Where(m => m.GenreIds.Length == 1 && m.GenreIds[0] == id).ToList();
-            if (onlyThisGenre.Count > 0)
-            {
-                string titles = string.Join(", ", onlyThisGenre.Take(3).Select(m => $"„{m.Title}“"));
-                string more = onlyThisGenre.Count > 3 ? $" и още {onlyThisGenre.Count - 3}" : "";
-                return Result<bool>.Conflict(
-                    $"„{genre.Name}“ не може да се изтрие, защото е единственият жанр на {titles}{more}. " +
-                    "Първо добавете друг жанр на тези филми.");
-            }
-
-            // Махаме връзките с филмите (FR-40).
-            for (int i = 0; i < store.Movies.Count; i++)
-            {
-                if (store.Movies[i].GenreIds.Contains(id))
-                    store.Movies[i] = store.Movies[i] with { GenreIds = store.Movies[i].GenreIds.Where(g => g != id).ToArray() };
-            }
-
-            store.Genres.Remove(genre);
-            return Result<bool>.Success(true);
-        }
-    }
-
-    /// <summary>Връща текст на грешката или null, ако името е наред. Викай вътре в lock.</summary>
-    private string? ValidateGenreName(string? name, int? exceptId)
-    {
-        string clean = (name ?? "").Trim();
-
-        if (clean.Length == 0)
-            return "Името на жанра е задължително.";
-        if (clean.Length > MaxGenreNameLength)
-            return $"Името може да е до {MaxGenreNameLength} символа.";
-        if (store.Genres.Any(g => g.Id != exceptId && string.Equals(g.Name, clean, StringComparison.CurrentCultureIgnoreCase)))
-            return "Вече има жанр с това име.";
-
-        return null;
-    }
-
-    // =====================================================================
     // Жанрове и езици за отметките във формите
     // =====================================================================
 
@@ -328,9 +222,6 @@ internal sealed class SampleAdminService(AuthenticationStateProvider authenticat
         movie.TmdbId,
         movie.GenreIds.ToList(),
         movie.LanguageIds.ToList());
-
-    private GenreViewModel ToGenreViewModel(LookupItem genre) =>
-        new(genre.Id, genre.Name, store.Movies.Count(m => m.GenreIds.Contains(genre.Id)));
 
     private string GenreName(int id) =>
         store.Genres.FirstOrDefault(g => g.Id == id)?.Name ?? "?";

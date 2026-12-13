@@ -1,8 +1,8 @@
 @page "/admin/genres"
 @attribute [Authorize(Roles = "Admin")]
 @using Microsoft.AspNetCore.Authorization
+@using MovieMatch.Application.Genres
 @using MovieMatch.Web.Components.Shared
-@using MovieMatch.Web.Temporary
 @inject IGenreService GenreService
 
 <PageTitle>Жанрове – Администрация – MovieMatch</PageTitle>
@@ -11,7 +11,7 @@
 <AdminNav />
 
 @* ===== Нов жанр ===== *@
-<form class="add card" @onsubmit="CreateAsync">
+<form class="add card" @onsubmit="CreateAsync" @onsubmit:preventDefault>
     <label class="form-label" for="new-genre">Нов жанр</label>
     <div class="add-row">
         <input id="new-genre" class="form-control" maxlength="50" placeholder="напр. Мюзикъл"
@@ -25,15 +25,15 @@
 <ResultMessage Text="@message" IsError="@messageIsError" />
 
 @* ===== Списък ===== *@
-@if (genres is null)
+@if (genres is null && !messageIsError)
 {
     <p class="muted">Зареждане…</p>
 }
-else if (genres.Count == 0)
+else if (genres is { Count: 0 })
 {
     <p class="muted">Още няма жанрове.</p>
 }
-else
+else if (genres is not null)
 {
     <div class="card table-card">
         <table class="admin-table">
@@ -51,7 +51,7 @@ else
                         <td data-label="Жанр">
                             @if (editingId == genre.Id)
                             {
-                                <form class="rename" @onsubmit="() => RenameAsync(genre)">
+                                <form class="rename" @onsubmit="() => RenameAsync(genre)" @onsubmit:preventDefault>
                                     <label class="visually-hidden" for="@($"rename-{genre.Id}")">Ново име за @genre.Name</label>
                                     <input id="@($"rename-{genre.Id}")" class="form-control" maxlength="50"
                                            @bind="editName" @bind:event="oninput"
@@ -72,23 +72,22 @@ else
                         <td class="actions">
                             @if (confirmDeleteId == genre.Id)
                             {
-                                <span class="confirm-text">Изтриване?</span>
+                                <span>Изтриване?</span>
                                 <button type="button" class="btn btn-danger btn-sm" disabled="@busy" @onclick="() => DeleteAsync(genre)">Да, изтрий</button>
                                 <button type="button" class="link-btn" disabled="@busy" @onclick="() => confirmDeleteId = null">Отказ</button>
                             }
                             else if (editingId != genre.Id)
                             {
                                 <button type="button" class="link-btn" disabled="@busy" @onclick="() => StartEdit(genre)">Преименувай</button>
-                                <button type="button" class="link-btn danger" disabled="@busy" @onclick="() => AskDelete(genre)">Изтрий</button>
+                                <button type="button" class="link-btn danger" disabled="@busy" @onclick="() => AskDelete(genre.Id)">Изтрий</button>
                             }
                         </td>
                     </tr>
                     if (confirmDeleteId == genre.Id)
                     {
-                        <tr class="confirm-row">
+                        <tr>
                             <td colspan="3">
-                                ⚠ „@genre.Name“ ще се махне от @genre.MovieCount @(genre.MovieCount == 1 ? "филм" : "филма")
-                                и от любимите жанрове на потребителите.
+                                Жанрът „@genre.Name“ ще бъде премахнат от свързаните филми и от любимите жанрове на потребителите.
                             </td>
                         </tr>
                     }
@@ -206,13 +205,11 @@ else
         }
     }
 
-    // ===== Изтриване =====
-
-    private void AskDelete(GenreViewModel genre)
+    private void AskDelete(int id)
     {
         message = null;
-        editingId = null;
-        confirmDeleteId = genre.Id;
+        CancelEdit();
+        confirmDeleteId = id;
     }
 
     private async Task DeleteAsync(GenreViewModel genre)
@@ -231,11 +228,9 @@ else
             }
             else
             {
-                // Напр. „… е единственият жанр на „Урок“ …“
                 message = deleted.Message ?? "Жанрът не можа да се изтрие.";
                 messageIsError = true;
             }
-            confirmDeleteId = null;
         }
         catch (Exception)
         {
@@ -244,6 +239,7 @@ else
         }
         finally
         {
+            confirmDeleteId = null;
             busy = false;
         }
     }

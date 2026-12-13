@@ -7,6 +7,8 @@ public interface IDataSession : IAsyncDisposable
 {
     IMovieRepository Movies { get; }
 
+    IGenreRepository Genres { get; }
+
     ICatalogLookupRepository CatalogLookups { get; }
 
     IRatingRepository Ratings { get; }
