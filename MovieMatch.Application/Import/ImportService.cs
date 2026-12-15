@@ -1,4 +1,6 @@
-﻿using MovieMatch.Application.Common;
+﻿using System.Data;
+using MovieMatch.Data.Entities;
+using MovieMatch.Application.Common;
 using MovieMatch.Application.Import.Tmdb;
 using MovieMatch.Application.Interfaces;
 using MovieMatch.Data.Repositories;
@@ -15,6 +17,13 @@ public sealed class ImportService(
     private const int MaxTermLength = 200;
     private const string AdminRequired = "Само администратор може да импортира филми.";
     private const string EmptyTerm = "Въведете заглавие или TMDB номер.";
+    private const string CheckFields = "Проверете отбелязаните полета.";
+    private const int MinReleaseYear = 1888;
+    private const int MaxYearsAhead = 5;
+    private const int MaxTitleLength = 200;
+    private const int MaxDuration = 600;
+    private const int MaxGenreNameLength = 50;
+    private const int MaxPosterUrlLength = 2048;
 
     // ---------- 1. ТЪРСЕНЕ ----------
     public async Task<Result<IReadOnlyList<ImportSearchItemViewModel>>> SearchAsync(
@@ -115,11 +124,109 @@ public sealed class ImportService(
     }
 
     // ---------- 3. ПОТВЪРЖДЕНИЕ (стъпка 8) ----------
-    public Task<Result<ImportResultViewModel>> ConfirmAsync(
+    public async Task<Result<ImportResultViewModel>> ConfirmAsync(
         ImportMovieDto dto,
         CancellationToken cancellationToken = default)
     {
-        throw new NotImplementedException("Ще бъде добавено в следващата стъпка.");
+        if (!await accessGuard.RequireAdminAsync(cancellationToken))
+        {
+            return Result<ImportResultViewModel>.Forbidden(AdminRequired);
+        }
+
+        if (dto is null)
+        {
+            return Result<ImportResultViewModel>.ValidationError("Липсват данни за филма.");
+        }
+
+        if (dto.TmdbId <= 0)
+        {
+            return Result<ImportResultViewModel>.ValidationError(
+                "TMDB номерът трябва да е положително число.");
+        }
+
+        var title = (dto.Title ?? string.Empty).Trim();
+        var description = string.IsNullOrWhiteSpace(dto.Description) ? null : dto.Description.Trim();
+        var posterUrl = string.IsNullOrWhiteSpace(dto.PosterUrl) ? null : dto.PosterUrl.Trim();
+
+        var genreNames = (dto.GenreNames ?? [])
+            .Select(name => (name ?? string.Empty).Trim())
+            .Where(name => name.Length > 0)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        var languageIds = (dto.LanguageIds ?? [])
+            .Distinct()
+            .ToList();
+
+        var errors = ValidateMovie(title, dto.ReleaseYear, dto.Duration, genreNames, languageIds, posterUrl);
+        if (errors.Count > 0)
+        {
+            return Result<ImportResultViewModel>.ValidationError(CheckFields, errors);
+        }
+
+        try
+        {
+            await using var session = await sessionFactory.CreateAsync(cancellationToken);
+
+            return await session.ExecuteInTransactionAsync(
+                IsolationLevel.Serializable,
+                async token =>
+                {
+                    var existing = await session.Imports.FindMovieIdsByTmdbIdsAsync([dto.TmdbId], token);
+                    if (existing.TryGetValue(dto.TmdbId, out var existingMovieId))
+                    {
+                        return Result<ImportResultViewModel>.Success(
+                            new ImportResultViewModel(existingMovieId, false));
+                    }
+
+                    var languages = await session.CatalogLookups.GetLanguagesAsync(token);
+                    if (languageIds.Any(id => !languages.Any(language => language.Id == id)))
+                    {
+                        return Result<ImportResultViewModel>.ValidationError(
+                            CheckFields,
+                            FieldError("LanguageIds", "Избран е език, който вече не съществува."));
+                    }
+
+                    var genres = await FindOrCreateGenresAsync(session, genreNames, token);
+
+                    var movie = new Movie
+                    {
+                        Title = title,
+                        TmdbId = dto.TmdbId,
+                        ReleaseYear = dto.ReleaseYear,
+                        DurationMinutes = dto.Duration,
+                        Description = description,
+                        PosterUrl = posterUrl
+                    };
+
+                    foreach (var genre in genres)
+                    {
+                        movie.MovieGenres.Add(new MovieGenre { Genre = genre });
+                    }
+
+                    foreach (var languageId in languageIds)
+                    {
+                        movie.MovieLanguages.Add(new MovieLanguage { LanguageId = languageId });
+                    }
+
+                    session.Imports.AddMovie(movie);
+                    await session.SaveChangesAsync(token);
+
+                    return Result<ImportResultViewModel>.Success(
+                        new ImportResultViewModel(movie.Id, true));
+                },
+                cancellationToken);
+        }
+        catch (DataWriteConflictException)
+        {
+            var movieId = await FindMovieIdAsync(dto.TmdbId, cancellationToken);
+
+            return movieId is null
+                ? Result<ImportResultViewModel>.Conflict(
+                    "Данните бяха променени междувременно. Опитайте отново.")
+                : Result<ImportResultViewModel>.Success(
+                    new ImportResultViewModel(movieId.Value, false));
+        }
     }
 
     // ---------- ПОМОЩНИ МЕТОДИ ----------
@@ -193,6 +300,94 @@ public sealed class ImportService(
 
     private static IReadOnlyDictionary<string, string> FieldError(string field, string message) =>
         new Dictionary<string, string> { [field] = message };
+    private static Dictionary<string, string> ValidateMovie(
+        string title,
+        int releaseYear,
+        int duration,
+        IReadOnlyList<string> genreNames,
+        IReadOnlyList<int> languageIds,
+        string? posterUrl)
+    {
+        var errors = new Dictionary<string, string>();
+        var maxYear = DateTime.UtcNow.Year + MaxYearsAhead;
+
+        if (title.Length == 0)
+        {
+            errors["Title"] = "Въведете заглавие.";
+        }
+        else if (title.Length > MaxTitleLength)
+        {
+            errors["Title"] = $"Заглавието може да е най-много {MaxTitleLength} символа.";
+        }
+
+        if (releaseYear < MinReleaseYear || releaseYear > maxYear)
+        {
+            errors["ReleaseYear"] = $"Годината трябва да е между {MinReleaseYear} и {maxYear}.";
+        }
+
+        if (duration < 1 || duration > MaxDuration)
+        {
+            errors["Duration"] = $"Продължителността трябва да е между 1 и {MaxDuration} минути.";
+        }
+
+        if (genreNames.Count == 0)
+        {
+            errors["GenreNames"] = "Изберете поне един жанр.";
+        }
+        else if (genreNames.Any(name => name.Length > MaxGenreNameLength))
+        {
+            errors["GenreNames"] = $"Името на жанр може да е най-много {MaxGenreNameLength} символа.";
+        }
+
+        if (languageIds.Count == 0)
+        {
+            errors["LanguageIds"] = "Изберете поне един език.";
+        }
+
+        if (posterUrl is not null && !IsValidPosterUrl(posterUrl))
+        {
+            errors["PosterUrl"] = "Адресът на плаката трябва да е пълен адрес, започващ с http:// или https://.";
+        }
+
+        return errors;
+    }
+
+    private static bool IsValidPosterUrl(string url) =>
+        url.Length <= MaxPosterUrlLength
+        && Uri.TryCreate(url, UriKind.Absolute, out var uri)
+        && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
+
+    private static async Task<IReadOnlyList<Genre>> FindOrCreateGenresAsync(
+        IDataSession session,
+        IReadOnlyList<string> names,
+        CancellationToken cancellationToken)
+    {
+        var existing = await session.Imports.FindGenresByNamesAsync(names, cancellationToken);
+        var genres = new List<Genre>();
+
+        foreach (var name in names)
+        {
+            var genre = existing.FirstOrDefault(
+                item => string.Equals(item.Name, name, StringComparison.OrdinalIgnoreCase));
+
+            if (genre is null)
+            {
+                genre = new Genre { Name = name };
+                session.Imports.AddGenre(genre);
+            }
+
+            genres.Add(genre);
+        }
+
+        return genres;
+    }
+
+    private async Task<int?> FindMovieIdAsync(int tmdbId, CancellationToken cancellationToken)
+    {
+        await using var session = await sessionFactory.CreateAsync(cancellationToken);
+        var existing = await session.Imports.FindMovieIdsByTmdbIdsAsync([tmdbId], cancellationToken);
+        return FindExisting(existing, tmdbId);
+    }
 
     private static Result<TOut> Fail<TOut, TIn>(Result<TIn> failed)
     {
