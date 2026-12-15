@@ -51,6 +51,35 @@ public sealed class AdminMovieEditService(IDataSessionFactory sessionFactory, IA
         CancellationToken cancellationToken = default) =>
         SaveMovieAsync(movieId, request, static _ => true, cancellationToken);
 
+    public async Task<Result<bool>> DeleteMovieAsync(int movieId, CancellationToken cancellationToken = default)
+    {
+        if (!await accessGuard.RequireAdminAsync(cancellationToken))
+        {
+            return Result<bool>.Forbidden("Само администратор може да изтрива филми.");
+        }
+
+        if (movieId <= 0)
+        {
+            return Result<bool>.ValidationError(InvalidId);
+        }
+
+        await using var session = await sessionFactory.CreateAsync(cancellationToken);
+        try
+        {
+            // SQL Server премахва филма и свързаните записи с една каскадна операция.
+            var deleted = await session.ExecuteInTransactionAsync(
+                IsolationLevel.ReadCommitted,
+                token => session.Movies.DeleteAsync(movieId, token),
+                cancellationToken);
+
+            return deleted ? Result<bool>.Success(true) : Result<bool>.NotFound(MovieNotFound);
+        }
+        catch (DataWriteConflictException)
+        {
+            return Result<bool>.Conflict("Филмът не можа да се изтрие. Обновете страницата и опитайте отново.");
+        }
+    }
+
     private async Task<Result<T>> SaveMovieAsync<T>(
         int? movieId,
         MovieEditRequest request,

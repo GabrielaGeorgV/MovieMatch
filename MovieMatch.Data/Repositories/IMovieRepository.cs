@@ -14,6 +14,7 @@ public interface IMovieRepository
     Task<Movie?> FindAsync(int movieId, CancellationToken cancellationToken = default);
 
     void Add(Movie movie);
+    Task<bool> DeleteAsync(int movieId, CancellationToken cancellationToken = default);
     Task<Movie?> FindForUpdateAsync(int movieId, CancellationToken cancellationToken = default);
 
     Task<bool> ExistsAsync(int movieId, CancellationToken cancellationToken = default);

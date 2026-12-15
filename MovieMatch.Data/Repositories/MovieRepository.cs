@@ -7,6 +7,13 @@ internal sealed class MovieRepository(ApplicationDbContext context) : IMovieRepo
 {
     public void Add(Movie movie) => context.Movies.Add(movie);
 
+    public async Task<bool> DeleteAsync(int movieId, CancellationToken cancellationToken = default)
+    {
+        var deleted = await context.Movies.Where(movie => movie.Id == movieId)
+            .ExecuteDeleteAsync(cancellationToken);
+        return deleted > 0;
+    }
+
     public async Task<MovieDataPage> SearchAsync(
         MovieFilter filter,
         CancellationToken cancellationToken = default)

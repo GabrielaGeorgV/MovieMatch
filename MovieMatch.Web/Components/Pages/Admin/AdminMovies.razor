@@ -8,6 +8,7 @@
 @implements IDisposable
 @inject IAdminMovieService SampleMovieService
 @inject Catalog.IMovieService CatalogMovies
+@inject Catalog.IAdminMovieEditService AdminMoviesService
 @inject NavigationManager Navigation
 
 <PageTitle>Филми – Администрация – MovieMatch</PageTitle>
@@ -105,10 +106,7 @@ else
                             else
                             {
                                 <a class="link-btn" href="@EditUrl(movie.Id)" data-enhance-nav="false">Редактирай</a>
-                                @if (UsesSampleData)
-                                {
-                                    <button type="button" class="link-btn danger" disabled="@busy" @onclick="() => AskDelete(movie.Id)">Изтрий</button>
-                                }
+                                <button type="button" class="link-btn danger" disabled="@busy" @onclick="() => AskDelete(movie.Id)">Изтрий</button>
                             }
                         </td>
                     </tr>
@@ -116,7 +114,14 @@ else
                     {
                         <tr class="confirm-row">
                             <td colspan="6">
-                                ⚠ „@movie.Title“ ще бъде премахнат от примерните филми.
+                                @if (UsesSampleData)
+                                {
+                                    <span>⚠ „@movie.Title“ ще бъде премахнат от примерните филми.</span>
+                                }
+                                else
+                                {
+                                    <span>⚠ „@movie.Title“ ще бъде изтрит заедно с оценките, ревютата и записите в личните списъци.</span>
+                                }
                             </td>
                         </tr>
                     }
@@ -218,21 +223,39 @@ else
 
     private async Task DeleteAsync(Catalog.MovieCardViewModel movie)
     {
-        if (busy || !UsesSampleData) return;
+        if (busy || confirmDeleteId != movie.Id) return;
         busy = true;
         try
         {
-            var deleted = await SampleMovieService.DeleteAsync(movie.Id);
-            if (deleted.IsSuccess)
+            bool success;
+            string? error;
+            if (UsesSampleData)
+            {
+                var deleted = await SampleMovieService.DeleteAsync(movie.Id);
+                success = deleted.IsSuccess;
+                error = deleted.Message;
+            }
+            else
+            {
+                var deleted = await AdminMoviesService.DeleteMovieAsync(movie.Id);
+                success = deleted.IsSuccess;
+                error = deleted.Message;
+            }
+
+            if (success)
             {
                 message = $"„{movie.Title}“ е изтрит.";
                 messageIsError = false;
                 confirmDeleteId = null;
                 await LoadAsync();
+                if (page is { Items.Count: 0 } current && current.Page > 1)
+                {
+                    Navigation.NavigateTo(PageUrl(Math.Max(1, TotalPages(current))));
+                }
             }
             else
             {
-                message = deleted.Message ?? "Филмът не можа да се изтрие.";
+                message = error ?? "Филмът не можа да се изтрие.";
                 messageIsError = true;
             }
         }
