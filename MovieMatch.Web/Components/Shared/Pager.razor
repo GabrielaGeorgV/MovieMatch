@@ -1,0 +1,57 @@
+@* Номера на страниците: ‹ 1 … 4 5 6 … 12 ›
+   Всеки номер е обикновена връзка, затова страницата се пази и в адреса. *@
+@if (TotalPages > 1)
+{
+    <nav class="pager" aria-label="Страници">
+        @if (Page > 1)
+        {
+            <a href="@PageUrl(Page - 1)" aria-label="Предишна страница">‹</a>
+        }
+
+        @foreach (var item in VisiblePages())
+        {
+            if (item is null)
+            {
+                <span class="gap" aria-hidden="true">…</span>
+            }
+            else if (item == Page)
+            {
+                <span class="current" aria-current="page">@item</span>
+            }
+            else
+            {
+                <a href="@PageUrl(item.Value)">@item</a>
+            }
+        }
+
+        @if (Page < TotalPages)
+        {
+            <a href="@PageUrl(Page + 1)" aria-label="Следваща страница">›</a>
+        }
+    </nav>
+}
+
+@code {
+    [Parameter, EditorRequired] public int Page { get; set; }
+    [Parameter, EditorRequired] public int TotalPages { get; set; }
+
+    /// <summary>Дава адреса на дадена страница, напр. 3 → "movies?genre=1&page=3".</summary>
+    [Parameter, EditorRequired] public Func<int, string> PageUrl { get; set; } = default!;
+
+    // Показваме първата, последната и по две около текущата. null означава „…“.
+    private IEnumerable<int?> VisiblePages()
+    {
+        int? previous = null;
+        for (int p = 1; p <= TotalPages; p++)
+        {
+            bool show = p == 1 || p == TotalPages || Math.Abs(p - Page) <= 2;
+            if (!show) continue;
+
+            if (previous is int prev && p - prev > 1)
+                yield return null;
+
+            yield return p;
+            previous = p;
+        }
+    }
+}

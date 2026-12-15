@@ -1,0 +1,19 @@
+@* Горната част на всяка административна страница: предупреждение и раздели. *@
+<div class="admin-head">
+    <div class="temp-warning" role="note">
+        <span aria-hidden="true">⚠</span>
+        <span>
+            <strong>Временно:</strong> администрацията на филмите и импортът работят с отделни примерни данни в паметта,
+            докато услугите на Член 1 и Член 3 не са готови. Промените там не се виждат в каталога и изчезват при рестарт.
+            Жанровете и ролите се записват в базата.
+        </span>
+    </div>
+
+    <nav class="admin-tabs" aria-label="Администрация">
+        <NavLink href="admin" Match="NavLinkMatch.All">Табло</NavLink>
+        <NavLink href="admin/movies">Филми</NavLink>
+        <NavLink href="admin/genres">Жанрове</NavLink>
+        <NavLink href="admin/roles">Роли</NavLink>
+        <NavLink href="admin/import">Импорт</NavLink>
+    </nav>
+</div>

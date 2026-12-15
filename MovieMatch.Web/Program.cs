@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using MovieMatch.Application.Genres;
 using MovieMatch.Application.Interfaces;
 using MovieMatch.Application.Lists;
 using MovieMatch.Application.Lookups;
@@ -60,6 +61,7 @@ builder.Services.AddDbContextFactory<ApplicationDbContext>(options =>
 // Application services.
 builder.Services.AddScoped<IDataSessionFactory, EfDataSessionFactory>();
 builder.Services.AddScoped<IMovieService, MovieService>();
+builder.Services.AddScoped<IGenreService, GenreService>();
 builder.Services.AddScoped<ILookupService, LookupService>();
 builder.Services.AddScoped<ICurrentUser, BlazorCurrentUser>();
 builder.Services.AddScoped<IRatingService, RatingService>();
@@ -92,6 +94,10 @@ builder.Services.AddIdentityCore<ApplicationUser>(options =>
 builder.Services.AddSingleton<
     IEmailSender<ApplicationUser>,
     IdentityNoOpEmailSender>();
+
+// ВРЕМЕННО (Член 2): администрацията с примерни данни и пълнене на празната база с примерни филми.
+// Махни този ред заедно с папката MovieMatch.Web/Temporary, когато Член 3 и Член 5 качат своите услуги.
+builder.Services.AddTemporarySampleServices();
 
 var app = builder.Build();
 

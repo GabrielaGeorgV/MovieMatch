@@ -151,6 +151,10 @@ internal sealed class MovieRepository(ApplicationDbContext context) : IMovieRepo
                     .ThenByDescending(review => review.Id)
                     .Select(review => new MovieReviewData(
                         review.Id,
+                        context.Users
+                            .Where(user => user.Id == review.UserId)
+                            .Select(user => user.DisplayName)
+                            .FirstOrDefault(),
                         review.Text,
                         review.CreatedAtUtc,
                         review.UpdatedAtUtc))

@@ -1,0 +1,460 @@
+@page "/movies/{Id:int}"
+@using System.Globalization
+@using MovieMatch.Web.Components.Shared
+@using MovieMatch.Application.Common
+@using MovieMatch.Application.Lists
+@using MovieMatch.Application.Movies
+@using MovieMatch.Application.Ratings
+@using MovieMatch.Application.Reviews
+@using MovieMatch.Data.Entities
+@implements IDisposable
+@inject IMovieService MovieService
+@inject IRatingService RatingService
+@inject IReviewService ReviewService
+@inject IListService ListService
+
+@if (result is null)
+{
+    <PageTitle>Зареждане… – MovieMatch</PageTitle>
+    <p class="muted">Зареждане…</p>
+}
+else if (!result.IsSuccess || result.Value is null)
+{
+    @* Няма такъв филм (напр. /movies/9999). *@
+    <PageTitle>Филмът не е намерен – MovieMatch</PageTitle>
+    <div class="card not-found">
+        <p class="icon" aria-hidden="true">🎬</p>
+        <h1>Филмът не е намерен</h1>
+        <p class="muted">Възможно е да е бил изтрит или адресът да е грешен.</p>
+        <a class="btn btn-primary" href="movies">Към каталога</a>
+    </div>
+}
+else
+{
+    var movie = result.Value;
+    var myReview = movie.Reviews.FirstOrDefault(r => r.IsMine);
+
+    <PageTitle>@movie.Title (@movie.ReleaseYear) – MovieMatch</PageTitle>
+
+    <a class="back" href="movies">← Към каталога</a>
+
+    @* ===== Основни данни ===== *@
+    <article class="details">
+        <div class="poster" style="@PosterBackground(movie)">
+            @if (!string.IsNullOrWhiteSpace(movie.PosterUrl))
+            {
+                <img src="@movie.PosterUrl" alt="Постер на @movie.Title" />
+            }
+            else
+            {
+                <span class="initials" aria-hidden="true">@Initials(movie.Title)</span>
+            }
+        </div>
+
+        <div class="info">
+            <h1>@movie.Title</h1>
+
+            <p class="facts">
+                <span>@movie.ReleaseYear</span>
+                <span>@FormatDuration(movie.DurationMinutes)</span>
+            </p>
+
+            <ul class="genres" aria-label="Жанрове">
+                @foreach (var genre in movie.Genres)
+                {
+                    <li>@genre.Name</li>
+                }
+            </ul>
+
+            <div class="rating">
+                @if (movie.AverageRating is double average)
+                {
+                    <span class="big-score" aria-hidden="true">@average.ToString("0.0", Bg)</span>
+                    <div>
+                        <strong>@average.ToString("0.0", Bg) от 5</strong>
+                        <span class="muted">@movie.RatingCount @(movie.RatingCount == 1 ? "оценка" : "оценки")</span>
+                    </div>
+                }
+                else
+                {
+                    <span class="big-score none" aria-hidden="true">—</span>
+                    <div>
+                        <strong>Още няма оценки</strong>
+                        <span class="muted">Бъдете първият, който ще оцени филма.</span>
+                    </div>
+                }
+            </div>
+
+            <p class="description @(movie.Description is null ? "muted" : "")">
+                @(movie.Description ?? "Няма описание.")
+            </p>
+
+            <dl class="extra">
+                <dt>Езици</dt>
+                <dd>@(movie.Languages.Count > 0 ? string.Join(", ", movie.Languages.Select(language => language.Name)) : "Не са посочени")</dd>
+            </dl>
+        </div>
+    </article>
+
+    @* ===== Лично: оценка, списък и ново ревю ===== *@
+    <section class="mine card" aria-labelledby="mine-title">
+        <AuthorizeView>
+            <Authorized>
+                <h2 id="mine-title">За вас</h2>
+
+                <ResultMessage Text="@message" IsError="@messageIsError" />
+
+                <div class="mine-grid">
+                    <div class="mine-block">
+                        <span class="label">Вашата оценка</span>
+                        <RatingInput Value="movie.MyRating" Disabled="busy" OnRate="Rate" />
+                        @if (movie.MyRating is int myRating)
+                        {
+                            <span class="hint">
+                                @myRating от 5 ·
+                                <button type="button" class="link-button" disabled="@busy" @onclick="DeleteRating">Изтрий оценката</button>
+                            </span>
+                        }
+                        else
+                        {
+                            <span class="hint muted">Изберете от 1 до 5 звезди. Филмът ще отиде в „Гледани“.</span>
+                        }
+                    </div>
+
+                    <div class="mine-block">
+                        <span class="label">Списък</span>
+                        <ListButtons Current="movie.MyListType"
+                                     WatchedAt="movie.MyWatchedAt"
+                                     Disabled="busy"
+                                     OnMove="Move"
+                                     OnRemove="RemoveFromList"
+                                     OnWatchedAtChanged="SetWatchedAt" />
+                    </div>
+                </div>
+
+                @* Нямам ревю: показваме празна форма. Ако имам, то е отдолу при другите ревюта. *@
+                @if (myReview is null)
+                {
+                    <div class="new-review">
+                        <h3>Напишете ревю</h3>
+                        @(ReviewForm(false))
+                    </div>
+                }
+            </Authorized>
+            <NotAuthorized>
+                <h2 id="mine-title">Гледали ли сте го?</h2>
+                <p class="muted">Влезте, за да оценявате, да пишете ревюта и да добавяте филма в списъците си.</p>
+                <div class="actions">
+                    <a class="btn btn-primary" href="@LoginUrl">Вход</a>
+                    <a class="btn btn-outline" href="Account/Register">Регистрация</a>
+                </div>
+            </NotAuthorized>
+        </AuthorizeView>
+    </section>
+
+    @* ===== Ревюта ===== *@
+    <section class="reviews" aria-labelledby="reviews-title">
+        <h2 id="reviews-title">Ревюта <span class="count">@movie.Reviews.Count</span></h2>
+
+        @if (movie.Reviews.Count == 0)
+        {
+            <p class="muted">Още няма ревюта за този филм.</p>
+        }
+        else
+        {
+            foreach (var review in movie.Reviews)
+            {
+                <article class="review card @(review.IsMine ? "is-mine" : "")">
+                    <header>
+                        <span class="avatar" aria-hidden="true">@AvatarLetter(review.AuthorName)</span>
+                        <div>
+                            <strong>@review.AuthorName</strong>
+                            @if (review.IsMine)
+                            {
+                                <span class="badge">Вашето ревю</span>
+                            }
+                            <span class="date muted">
+                                @review.CreatedAt.ToLocalTime().ToString("d MMMM yyyy", Bg)
+                                @if (review.UpdatedAt is DateTime updated)
+                                {
+                                    <span> · редактирано на @updated.ToLocalTime().ToString("d MMMM yyyy", Bg)</span>
+                                }
+                            </span>
+                        </div>
+                    </header>
+
+                    @if (review.IsMine && editingReview)
+                    {
+                        <div class="edit-area">@(ReviewForm(true))</div>
+                    }
+                    else
+                    {
+                        @* Текстът се показва както е написан, с новите редове. Blazor го пази от опасен HTML. *@
+                        <p class="text">@review.Content</p>
+                    }
+
+                    @if (review.IsMine && !editingReview)
+                    {
+                        <ResultMessage Text="@reviewMessage" IsError="@reviewMessageIsError" />
+
+                        if (confirmingDelete)
+                        {
+                            <div class="confirm" role="group" aria-label="Потвърждение за изтриване">
+                                <span>Да изтрия ли ревюто? Това не може да се върне.</span>
+                                <button type="button" class="btn btn-danger" disabled="@busy" @onclick="DeleteReview">Изтрий</button>
+                                <button type="button" class="btn btn-outline" disabled="@busy" @onclick="() => confirmingDelete = false">Отказ</button>
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="review-actions">
+                                <button type="button" class="link-button" disabled="@busy" @onclick="() => StartEdit(review)">Редактирай</button>
+                                <button type="button" class="link-button danger" disabled="@busy" @onclick="() => confirmingDelete = true">Изтрий</button>
+                            </div>
+                        }
+                    }
+                </article>
+            }
+        }
+    </section>
+}
+
+@code {
+    /// <summary>Номерът на филма от адреса, напр. 5 за /movies/5.</summary>
+    [Parameter] public int Id { get; set; }
+
+    private const int MaxReviewLength = 2000;
+    private static readonly CultureInfo Bg = CultureInfo.GetCultureInfo("bg-BG");
+
+    private Result<MovieDetailsViewModel>? result;
+    private CancellationTokenSource? loadCts;
+
+    // Състояние на действията.
+    private bool busy;                 // true, докато се записва нещо
+    private string? message;           // съобщение за оценка и списък
+    private bool messageIsError;
+    private string? reviewMessage;     // съобщение за ревюто
+    private bool reviewMessageIsError;
+
+    // Ревю.
+    private string reviewText = "";
+    private bool editingReview;
+    private bool confirmingDelete;
+
+    // Вика се при отваряне и при смяна на филма (напр. от /movies/1 към /movies/2).
+    protected override async Task OnParametersSetAsync()
+    {
+        loadCts?.Cancel();
+        loadCts = new CancellationTokenSource();
+
+        // Нов филм: чистим всичко от предишния.
+        message = reviewMessage = null;
+        reviewText = "";
+        editingReview = confirmingDelete = false;
+
+        try
+        {
+            result = await MovieService.GetMovieAsync(Id, loadCts.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            // По-нова заявка вече е тръгнала.
+        }
+    }
+
+    // ===== Оценка =====
+
+    private Task Rate(int value) =>
+        RunAsync(() => RatingService.SetAsync(Id, value),
+                 $"Оценката {value} от 5 е запазена. Филмът е в „Гледани“.");
+
+    private Task DeleteRating() =>
+        RunAsync(() => RatingService.DeleteAsync(Id),
+                 "Оценката е изтрита. Филмът остава в „Гледани“.");
+
+    // ===== Списъци =====
+
+    private Task Move(ListType type) =>
+        RunAsync(() => ListService.MoveAsync(Id, type, result?.Value?.MyWatchedAt),
+                 type == ListType.Watched ? "Филмът е в „Гледани“." : "Филмът е в „Искам да гледам“.");
+
+    private Task SetWatchedAt(DateOnly? date) =>
+        RunAsync(() => ListService.MoveAsync(Id, ListType.Watched, date),
+                 date is null ? "Датата на гледане е махната." : "Датата на гледане е запазена.");
+
+    private Task RemoveFromList() =>
+        RunAsync(() => ListService.RemoveAsync(Id),
+                 "Филмът е премахнат от списъците. Оценката и ревюто остават.");
+
+    // ===== Ревю =====
+
+    private void StartEdit(MovieReviewViewModel review)
+    {
+        reviewText = review.Content;
+        reviewMessage = null;
+        editingReview = true;
+    }
+
+    private void CancelEdit()
+    {
+        reviewText = "";
+        reviewMessage = null;
+        editingReview = false;
+    }
+
+    private async Task SaveReview()
+    {
+        bool isEdit = editingReview;
+        bool ok = await RunAsync(() => ReviewService.SaveAsync(Id, reviewText),
+                                 isEdit ? "Ревюто е редактирано." : "Ревюто е публикувано.",
+                                 forReview: true);
+        if (ok)
+        {
+            reviewText = "";
+            editingReview = false;
+        }
+    }
+
+    private async Task DeleteReview()
+    {
+        bool ok = await RunAsync(() => ReviewService.DeleteAsync(Id), "Ревюто е изтрито.", forReview: true);
+        confirmingDelete = false;
+        if (ok)
+        {
+            // Моето ревю вече го няма, затова съобщението отива горе в „За вас“.
+            message = reviewMessage;
+            messageIsError = false;
+            reviewMessage = null;
+        }
+    }
+
+    // Формата за ревю. Една и съща за ново ревю и за редакция.
+    private RenderFragment ReviewForm(bool isEdit) => __builder =>
+    {
+        int length = reviewText.Trim().Length;
+        <form class="review-form" @onsubmit="SaveReview">
+            <label for="review-text" class="visually-hidden">Текст на ревюто</label>
+            <textarea id="review-text" class="form-control" rows="4" maxlength="@MaxReviewLength"
+                      placeholder="Какво ви хареса или не ви хареса?"
+                      aria-describedby="review-count"
+                      @bind="reviewText" @bind:event="oninput"></textarea>
+
+            <div class="form-footer">
+                <span id="review-count" class="muted @(length > MaxReviewLength ? "too-long" : "")">
+                    @length / @MaxReviewLength
+                </span>
+                <div class="form-buttons">
+                    @if (isEdit)
+                    {
+                        <button type="button" class="btn btn-outline" disabled="@busy" @onclick="CancelEdit">Отказ</button>
+                    }
+                    <button type="submit" class="btn btn-primary" disabled="@(busy || length == 0)">
+                        @(isEdit ? "Запази промените" : "Публикувай")
+                    </button>
+                </div>
+            </div>
+
+            @if (!isEdit || reviewMessageIsError)
+            {
+                <ResultMessage Text="@reviewMessage" IsError="@reviewMessageIsError" />
+            }
+        </form>
+    };
+
+    // ===== Общо за всички действия =====
+
+    /// <summary>
+    /// Изпълнява действие, показва съобщение и презарежда филма, за да се видят новите
+    /// средна оценка, списък и ревюта. Връща true при успех.
+    /// </summary>
+    private async Task<bool> RunAsync<T>(Func<Task<Result<T>>> action, string successText, bool forReview = false)
+    {
+        if (busy) return false; // вече се записва нещо — пазим от двойно натискане
+        busy = true;
+        message = reviewMessage = null;
+
+        string text;
+        bool isError;
+        try
+        {
+            var actionResult = await action();
+            if (actionResult.IsSuccess)
+            {
+                text = successText;
+                isError = false;
+                await ReloadAsync();
+            }
+            else
+            {
+                text = actionResult.Code == ResultCode.Unauthenticated
+                    ? "Сесията ви е изтекла. Влезте отново."
+                    : actionResult.Message ?? "Нещо се обърка. Опитайте отново.";
+                isError = true;
+            }
+        }
+        catch (Exception)
+        {
+            // Не показваме техническите подробности на потребителя.
+            text = "Нещо се обърка. Опитайте отново.";
+            isError = true;
+        }
+        finally
+        {
+            busy = false;
+        }
+
+        if (forReview)
+        {
+            reviewMessage = text;
+            reviewMessageIsError = isError;
+        }
+        else
+        {
+            message = text;
+            messageIsError = isError;
+        }
+
+        return !isError;
+    }
+
+    private async Task ReloadAsync()
+    {
+        var fresh = await MovieService.GetMovieAsync(Id);
+        if (fresh.IsSuccess)
+            result = fresh;
+    }
+
+    // ===== Помощни =====
+
+    // След вход потребителят се връща точно на този филм.
+    private string LoginUrl => $"Account/Login?ReturnUrl={Uri.EscapeDataString($"/movies/{Id}")}";
+
+    private static string FormatDuration(int minutes) =>
+        minutes >= 60 ? $"{minutes / 60} ч {minutes % 60} мин" : $"{minutes} мин";
+
+    private static string AvatarLetter(string name) =>
+        string.IsNullOrWhiteSpace(name) ? "?" : char.ToUpper(name.Trim()[0]).ToString();
+
+    private static string Initials(string title) =>
+        string.Concat(title
+            .Split(' ', StringSplitOptions.RemoveEmptyEntries)
+            .Where(word => char.IsLetter(word[0]))
+            .Take(2)
+            .Select(word => char.ToUpper(word[0])));
+
+    // Същите цветове като в картите на каталога.
+    private static readonly string[] Gradients =
+    [
+        "#2f5f9a, #152a45", "#9a6a2f, #45301a", "#5b3a9a, #291a45", "#9a3a62, #451a2c",
+        "#2f9a83, #15453b", "#9a3a3a, #451a1a", "#3a7d9a, #1a3845", "#6f9a2f, #31451a"
+    ];
+
+    private static string PosterBackground(MovieDetailsViewModel movie) =>
+        $"background: linear-gradient(160deg, {Gradients[movie.Id % Gradients.Length]});";
+
+    public void Dispose()
+    {
+        loadCts?.Cancel();
+        loadCts?.Dispose();
+    }
+}

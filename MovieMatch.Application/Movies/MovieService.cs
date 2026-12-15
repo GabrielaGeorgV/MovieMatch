@@ -123,6 +123,7 @@ public sealed class MovieService(IDataSessionFactory sessionFactory, ICurrentUse
         var reviews = feedback.Reviews
             .Select(review => MovieReviewViewModel.FromStoredReview(
                 review.Id,
+                review.AuthorDisplayName,
                 review.Text,
                 review.CreatedAtUtc,
                 review.UpdatedAtUtc,

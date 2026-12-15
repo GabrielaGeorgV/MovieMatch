@@ -40,6 +40,7 @@ public sealed class ReviewService(IDataSessionFactory sessionFactory, ICurrentUs
             return Result<MovieReviewViewModel>.NotFound("Филмът не е намерен.");
         }
 
+        var authorDisplayName = await session.Reviews.GetAuthorDisplayNameAsync(userId, cancellationToken);
         var review = await session.Reviews.FindAsync(userId, movieId, cancellationToken);
         if (review is null)
         {
@@ -69,6 +70,7 @@ public sealed class ReviewService(IDataSessionFactory sessionFactory, ICurrentUs
 
         return Result<MovieReviewViewModel>.Success(MovieReviewViewModel.FromStoredReview(
             review.Id,
+            authorDisplayName,
             review.Text,
             review.CreatedAtUtc,
             review.UpdatedAtUtc,
