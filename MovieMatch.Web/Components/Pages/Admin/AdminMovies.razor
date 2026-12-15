@@ -25,10 +25,11 @@
     @if (UsesSampleData)
     {
         <a class="btn btn-outline" href="admin/movies">Към каталога</a>
-        <a class="btn btn-primary" href="admin/movies/new">＋ Нов примерен филм</a>
+        <a class="btn btn-primary" href="admin/movies/new?sample=true" data-enhance-nav="false">＋ Нов примерен филм</a>
     }
     else
     {
+        <a class="btn btn-primary" href="admin/movies/new" data-enhance-nav="false">＋ Нов филм</a>
         <a class="btn btn-outline" href="admin/movies?sample=true">Примерни филми</a>
     }
 </div>

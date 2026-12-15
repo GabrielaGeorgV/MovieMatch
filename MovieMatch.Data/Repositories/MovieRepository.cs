@@ -5,6 +5,8 @@ namespace MovieMatch.Data.Repositories;
 
 internal sealed class MovieRepository(ApplicationDbContext context) : IMovieRepository
 {
+    public void Add(Movie movie) => context.Movies.Add(movie);
+
     public async Task<MovieDataPage> SearchAsync(
         MovieFilter filter,
         CancellationToken cancellationToken = default)

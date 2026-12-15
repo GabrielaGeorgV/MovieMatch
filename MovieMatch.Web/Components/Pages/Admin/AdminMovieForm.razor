@@ -172,7 +172,7 @@ else
     private bool messageIsError;
 
     private bool IsEdit => Id > 0;
-    private bool UsesSampleData => !IsEdit || Sample == true;
+    private bool UsesSampleData => Sample == true;
     private string BackUrl => UsesSampleData ? "admin/movies?sample=true" : "admin/movies";
 
     protected override async Task OnParametersSetAsync()
@@ -195,6 +195,13 @@ else
                 return;
             }
 
+            genres = await CatalogLookups.GetGenresAsync();
+            languages = await CatalogLookups.GetLanguagesAsync();
+            if (!IsEdit)
+            {
+                return;
+            }
+
             var existing = await MovieEditService.GetMovieForAdminAsync(Id);
             if (!existing.IsSuccess || existing.Value is null)
             {
@@ -203,8 +210,6 @@ else
                 return;
             }
 
-            genres = await CatalogLookups.GetGenresAsync();
-            languages = await CatalogLookups.GetLanguagesAsync();
             PopulateForm(existing.Value);
         }
         catch (Exception)
@@ -276,8 +281,23 @@ else
 
             if (!UsesSampleData)
             {
-                var saved = await MovieEditService.UpdateMovieAsync(Id, new MovieEditRequest(
-                    form.Title, year, duration, form.Description, form.PosterUrl, genreIds, languageIds));
+                var request = new MovieEditRequest(
+                    form.Title, year, duration, form.Description, form.PosterUrl, genreIds, languageIds);
+                if (!IsEdit)
+                {
+                    var created = await MovieEditService.CreateMovieAsync(request);
+                    if (created.IsSuccess)
+                    {
+                        Navigation.NavigateTo($"admin/movies/{created.Value}/edit?created=true", forceLoad: true);
+                    }
+                    else
+                    {
+                        ShowSaveErrors(created.FieldErrors, created.Message);
+                    }
+                    return;
+                }
+
+                var saved = await MovieEditService.UpdateMovieAsync(Id, request);
                 if (saved.IsSuccess)
                 {
                     message = "Промените са запазени.";

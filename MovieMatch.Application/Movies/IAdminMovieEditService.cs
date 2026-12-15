@@ -8,6 +8,10 @@ public interface IAdminMovieEditService
         int movieId,
         CancellationToken cancellationToken = default);
 
+    Task<Result<int>> CreateMovieAsync(
+        MovieEditRequest request,
+        CancellationToken cancellationToken = default);
+
     Task<Result<bool>> UpdateMovieAsync(
         int movieId,
         MovieEditRequest request,

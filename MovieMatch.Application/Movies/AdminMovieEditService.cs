@@ -40,21 +40,35 @@ public sealed class AdminMovieEditService(IDataSessionFactory sessionFactory, IA
             movie.MovieLanguages.Select(link => link.LanguageId).ToArray()));
     }
 
-    public async Task<Result<bool>> UpdateMovieAsync(
+    public Task<Result<int>> CreateMovieAsync(
+        MovieEditRequest request,
+        CancellationToken cancellationToken = default) =>
+        SaveMovieAsync(null, request, static movie => movie.Id, cancellationToken);
+
+    public Task<Result<bool>> UpdateMovieAsync(
         int movieId,
         MovieEditRequest request,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        SaveMovieAsync(movieId, request, static _ => true, cancellationToken);
+
+    private async Task<Result<T>> SaveMovieAsync<T>(
+        int? movieId,
+        MovieEditRequest request,
+        Func<Movie, T> getValue,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
 
         if (!await accessGuard.RequireAdminAsync(cancellationToken))
         {
-            return Result<bool>.Forbidden(AdminRequired);
+            return Result<T>.Forbidden(movieId.HasValue
+                ? AdminRequired
+                : "Само администратор може да създава филми.");
         }
 
         if (movieId <= 0)
         {
-            return Result<bool>.ValidationError(InvalidId);
+            return Result<T>.ValidationError(InvalidId);
         }
 
         var title = request.Title?.Trim();
@@ -64,7 +78,7 @@ public sealed class AdminMovieEditService(IDataSessionFactory sessionFactory, IA
         var errors = Validate(request, title, posterUrl);
         if (errors.Count > 0)
         {
-            return Result<bool>.ValidationError("Проверете отбелязаните полета.", errors);
+            return Result<T>.ValidationError("Проверете отбелязаните полета.", errors);
         }
 
         await using var session = await sessionFactory.CreateAsync(cancellationToken);
@@ -74,10 +88,12 @@ public sealed class AdminMovieEditService(IDataSessionFactory sessionFactory, IA
                 IsolationLevel.Serializable,
                 async token =>
                 {
-                    var movie = await session.Movies.FindForUpdateAsync(movieId, token);
+                    var movie = movieId is int id
+                        ? await session.Movies.FindForUpdateAsync(id, token)
+                        : new Movie();
                     if (movie is null)
                     {
-                        return Result<bool>.NotFound(MovieNotFound);
+                        return Result<T>.NotFound(MovieNotFound);
                     }
 
                     var genres = await session.CatalogLookups.GetGenresAsync(token);
@@ -92,7 +108,7 @@ public sealed class AdminMovieEditService(IDataSessionFactory sessionFactory, IA
                     }
                     if (errors.Count > 0)
                     {
-                        return Result<bool>.ValidationError("Проверете отбелязаните полета.", errors);
+                        return Result<T>.ValidationError("Проверете отбелязаните полета.", errors);
                     }
 
                     movie.Title = title!;
@@ -101,14 +117,21 @@ public sealed class AdminMovieEditService(IDataSessionFactory sessionFactory, IA
                     movie.Description = CleanOptionalText(request.Description);
                     movie.PosterUrl = posterUrl;
                     UpdateLinks(movie, genreIds, languageIds);
+                    if (!movieId.HasValue)
+                    {
+                        session.Movies.Add(movie);
+                    }
+
                     await session.SaveChangesAsync(token);
-                    return Result<bool>.Success(true);
+                    return Result<T>.Success(getValue(movie));
                 },
                 cancellationToken);
         }
         catch (DataWriteConflictException)
         {
-            return Result<bool>.Conflict("Данните за филма са променени. Обновете страницата и опитайте отново.");
+            return Result<T>.Conflict(movieId.HasValue
+                ? "Данните за филма са променени. Обновете страницата и опитайте отново."
+                : "Филмът не можа да се запише. Обновете страницата и опитайте отново.");
         }
     }
 
