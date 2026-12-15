@@ -4,7 +4,7 @@
 @using MovieMatch.Application.Genres
 @using MovieMatch.Web.Components.Shared
 @using MovieMatch.Web.Temporary
-@inject IAdminMovieService MovieService
+@inject MovieMatch.Application.Movies.IMovieService MovieService
 @inject IGenreService GenreService
 @inject IAccountService AccountService
 
@@ -45,7 +45,7 @@
 
 <div class="quick card">
     <h2>Бързи действия</h2>
-    <a class="btn btn-primary" href="admin/movies/new">＋ Нов филм</a>
+    <a class="btn btn-primary" href="admin/movies/new">＋ Нов примерен филм</a>
     <a class="btn btn-outline" href="admin/genres">＋ Нов жанр</a>
     <a class="btn btn-outline" href="admin/import">⬇ Импорт от TMDB</a>
 </div>
@@ -58,7 +58,7 @@
 
     protected override async Task OnInitializedAsync()
     {
-        var movies = await MovieService.GetMoviesAsync(new MovieSearchQuery());
+        var movies = await MovieService.GetMoviesAsync(new MovieMatch.Application.Movies.MovieSearchQuery());
         movieCount = movies.Value?.TotalCount;
 
         var genres = await GenreService.GetAllAsync();

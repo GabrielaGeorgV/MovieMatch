@@ -60,6 +60,7 @@ builder.Services.AddDbContextFactory<ApplicationDbContext>(options =>
 // Application services.
 builder.Services.AddScoped<IDataSessionFactory, EfDataSessionFactory>();
 builder.Services.AddScoped<IMovieService, MovieService>();
+builder.Services.AddScoped<IAdminMovieEditService, AdminMovieEditService>();
 builder.Services.AddScoped<IGenreService, GenreService>();
 builder.Services.AddScoped<ILookupService, LookupService>();
 builder.Services.AddScoped<ICurrentUser, BlazorCurrentUser>();

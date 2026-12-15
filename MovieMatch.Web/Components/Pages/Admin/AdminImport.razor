@@ -202,8 +202,7 @@
             <p class="muted">Повторен импорт не създава дубликат.</p>
         }
         <div class="done-actions">
-            <a class="btn btn-primary" href="@($"movies/{importResult.MovieId}")">Отвори филма</a>
-            <a class="btn btn-outline" href="@($"admin/movies/{importResult.MovieId}/edit")">Редактирай</a>
+            <a class="btn btn-outline" href="@($"admin/movies/{importResult.MovieId}/edit?sample=true")">Редактирай примерния филм</a>
             <button type="button" class="btn btn-outline" @onclick="StartOver">Импортирай друг</button>
         </div>
     </section>

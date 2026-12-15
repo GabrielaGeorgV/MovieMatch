@@ -128,6 +128,16 @@ internal sealed class MovieRepository(ApplicationDbContext context) : IMovieRepo
             .SingleOrDefaultAsync(movie => movie.Id == movieId, cancellationToken);
     }
 
+    public Task<Movie?> FindForUpdateAsync(int movieId, CancellationToken cancellationToken = default)
+    {
+        return context.Movies
+            .AsTracking()
+            .Include(movie => movie.MovieGenres)
+            .Include(movie => movie.MovieLanguages)
+            .AsSplitQuery()
+            .SingleOrDefaultAsync(movie => movie.Id == movieId, cancellationToken);
+    }
+
     public Task<bool> ExistsAsync(int movieId, CancellationToken cancellationToken = default)
     {
         return context.Movies.AnyAsync(movie => movie.Id == movieId, cancellationToken);

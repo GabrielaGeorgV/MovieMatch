@@ -2,10 +2,14 @@
 @page "/admin/movies/{Id:int}/edit"
 @attribute [Authorize(Roles = "Admin")]
 @using Microsoft.AspNetCore.Authorization
+@using MovieMatch.Application.Movies
 @using MovieMatch.Web.Components.Shared
 @using MovieMatch.Web.Temporary
-@inject IAdminMovieService MovieService
-@inject IAdminLookupService LookupService
+@using CatalogLookupItem = MovieMatch.Application.Lookups.LookupItem
+@inject IAdminMovieService SampleMovieService
+@inject IAdminLookupService SampleLookupService
+@inject IAdminMovieEditService MovieEditService
+@inject MovieMatch.Application.Lookups.ILookupService CatalogLookups
 @inject NavigationManager Navigation
 
 <PageTitle>@(IsEdit ? "Редакция на филм" : "Нов филм") – Администрация – MovieMatch</PageTitle>
@@ -13,15 +17,19 @@
 <h1>Администрация</h1>
 <AdminNav />
 
-<a class="back" href="admin/movies">← Към филмите</a>
+<a class="back" href="@BackUrl">← Към филмите</a>
 
 @if (notFound)
 {
     <div class="card">
         <h2>Филмът не е намерен</h2>
         <p class="muted">Може би е изтрит.</p>
-        <a class="btn btn-primary" href="admin/movies">Към филмите</a>
+        <a class="btn btn-primary" href="@BackUrl">Към филмите</a>
     </div>
+}
+else if (loadError is not null)
+{
+    <ResultMessage Text="@loadError" IsError="true" />
 }
 else if (loading)
 {
@@ -29,10 +37,10 @@ else if (loading)
 }
 else
 {
-    <form class="movie-form card" @onsubmit="SaveAsync" novalidate>
+    <form class="movie-form card" @onsubmit="SaveAsync" @onsubmit:preventDefault novalidate>
         <div class="form-head">
-            <h2>@(IsEdit ? "Редакция на филм" : "Нов филм")</h2>
-            @if (IsEdit)
+            <h2>@(IsEdit ? "Редакция на филм" : "Нов филм")@(UsesSampleData ? " (примерни данни)" : "")</h2>
+            @if (IsEdit && !UsesSampleData)
             {
                 <a href="@($"movies/{Id}")">Виж страницата на филма ↗</a>
             }
@@ -44,7 +52,7 @@ else
             @* ===== Заглавие ===== *@
             <div class="field wide">
                 <label class="form-label" for="title">Заглавие *</label>
-                <input id="title" class="form-control" maxlength="200" @bind="form.Title"
+                <input id="title" class="form-control" maxlength="200" @bind="form.Title" @bind:event="oninput"
                        aria-invalid="@Invalid("Title")" aria-describedby="title-error" />
                 <FieldError Text="@ErrorFor("Title")" Id="title-error" />
             </div>
@@ -53,14 +61,14 @@ else
             <div class="field">
                 <label class="form-label" for="year">Година *</label>
                 <input id="year" type="number" class="form-control" min="1888" max="@maxYear" inputmode="numeric"
-                       @bind="form.ReleaseYear" aria-invalid="@Invalid("ReleaseYear")" aria-describedby="year-error" />
+                       @bind="form.ReleaseYear" @bind:event="oninput" aria-invalid="@Invalid("ReleaseYear")" aria-describedby="year-error" />
                 <FieldError Text="@ErrorFor("ReleaseYear")" Id="year-error" />
             </div>
 
             <div class="field">
                 <label class="form-label" for="duration">Продължителност (мин) *</label>
                 <input id="duration" type="number" class="form-control" min="1" max="600" inputmode="numeric"
-                       @bind="form.Duration" aria-invalid="@Invalid("Duration")" aria-describedby="duration-error" />
+                       @bind="form.Duration" @bind:event="oninput" aria-invalid="@Invalid("Duration")" aria-describedby="duration-error" />
                 <FieldError Text="@ErrorFor("Duration")" Id="duration-error" />
             </div>
 
@@ -99,14 +107,14 @@ else
             @* ===== Описание и постер (по желание) ===== *@
             <div class="field wide">
                 <label class="form-label" for="description">Описание <span class="hint">(по желание)</span></label>
-                <textarea id="description" class="form-control" rows="4" @bind="form.Description"
+                <textarea id="description" class="form-control" rows="4" @bind="form.Description" @bind:event="oninput"
                           aria-invalid="@Invalid("Description")" aria-describedby="description-error"></textarea>
                 <FieldError Text="@ErrorFor("Description")" Id="description-error" />
             </div>
 
             <div class="field wide">
-                <label class="form-label" for="poster">Адрес на постер <span class="hint">(по желание, https://…)</span></label>
-                <input id="poster" type="url" class="form-control" placeholder="https://…" @bind="form.PosterUrl"
+                <label class="form-label" for="poster">Адрес на постер <span class="hint">(по желание)</span></label>
+                <input id="poster" type="url" class="form-control" placeholder="https://…" @bind="form.PosterUrl" @bind:event="oninput"
                        aria-invalid="@Invalid("PosterUrl")" aria-describedby="poster-error" />
                 <FieldError Text="@ErrorFor("PosterUrl")" Id="poster-error" />
             </div>
@@ -121,7 +129,7 @@ else
         </div>
 
         <div class="form-actions">
-            <a class="btn btn-outline" href="admin/movies">Отказ</a>
+            <a class="btn btn-outline" href="@BackUrl">Отказ</a>
             <button type="submit" class="btn btn-primary" disabled="@busy">
                 @(busy ? "Записване…" : IsEdit ? "Запази промените" : "Създай филма")
             </button>
@@ -136,6 +144,8 @@ else
     /// <summary>true, когато идваме тук веднага след създаване на филм.</summary>
     [SupplyParameterFromQuery(Name = "created")] public bool? Created { get; set; }
 
+    [SupplyParameterFromQuery(Name = "sample")] public bool? Sample { get; set; }
+
     private sealed class MovieForm
     {
         public string Title { get; set; } = "";
@@ -148,57 +158,99 @@ else
     }
 
     private MovieForm form = new();
-    private IReadOnlyList<LookupItem> genres = [];
-    private IReadOnlyList<LookupItem> languages = [];
+    private IReadOnlyList<CatalogLookupItem> genres = [];
+    private IReadOnlyList<CatalogLookupItem> languages = [];
     private IReadOnlyDictionary<string, string> errors = new Dictionary<string, string>();
     private int? tmdbId;
     private readonly int maxYear = DateTime.Today.Year + 2;
 
     private bool loading = true;
     private bool notFound;
+    private string? loadError;
     private bool busy;
     private string? message;
     private bool messageIsError;
 
     private bool IsEdit => Id > 0;
+    private bool UsesSampleData => !IsEdit || Sample == true;
+    private string BackUrl => UsesSampleData ? "admin/movies?sample=true" : "admin/movies";
 
     protected override async Task OnParametersSetAsync()
     {
         loading = true;
         notFound = false;
+        loadError = null;
         errors = new Dictionary<string, string>();
         message = Created == true ? "Филмът е създаден. Можете да продължите с редакцията." : null;
         messageIsError = false;
 
-        genres = await LookupService.GetGenresAsync();
-        languages = await LookupService.GetLanguagesAsync();
-
         form = new MovieForm();
         tmdbId = null;
 
-        if (IsEdit)
+        try
         {
-            var existing = await MovieService.GetMovieAsync(Id);
+            if (UsesSampleData)
+            {
+                await LoadSampleAsync();
+                return;
+            }
+
+            var existing = await MovieEditService.GetMovieForAdminAsync(Id);
             if (!existing.IsSuccess || existing.Value is null)
             {
-                notFound = true;
+                notFound = existing.Code == MovieMatch.Application.Common.ResultCode.NotFound;
+                loadError = existing.Message ?? "Филмът не можа да се зареди.";
+                return;
             }
-            else
-            {
-                var movie = existing.Value;
-                form.Title = movie.Title;
-                form.ReleaseYear = movie.ReleaseYear;
-                form.Duration = movie.Duration;
-                form.Description = movie.Description;
-                form.PosterUrl = movie.PosterUrl;
-                tmdbId = movie.TmdbId;
 
-                foreach (int genreId in movie.GenreIds) form.GenreIds.Add(genreId);
-                foreach (int languageId in movie.LanguageIds) form.LanguageIds.Add(languageId);
-            }
+            genres = await CatalogLookups.GetGenresAsync();
+            languages = await CatalogLookups.GetLanguagesAsync();
+            PopulateForm(existing.Value);
+        }
+        catch (Exception)
+        {
+            loadError = "Формата за филма не можа да се зареди. Опитайте отново.";
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    private async Task LoadSampleAsync()
+    {
+        genres = (await SampleLookupService.GetGenresAsync())
+            .Select(genre => new CatalogLookupItem(genre.Id, genre.Name)).ToArray();
+        languages = (await SampleLookupService.GetLanguagesAsync())
+            .Select(language => new CatalogLookupItem(language.Id, language.Name)).ToArray();
+        if (!IsEdit)
+        {
+            return;
         }
 
-        loading = false;
+        var existing = await SampleMovieService.GetMovieAsync(Id);
+        if (!existing.IsSuccess || existing.Value is null)
+        {
+            notFound = existing.Code == ResultCode.NotFound;
+            loadError = existing.Message ?? "Примерният филм не можа да се зареди.";
+            return;
+        }
+
+        var movie = existing.Value;
+        PopulateForm(new MovieAdminEditViewModel(movie.Id, movie.Title, movie.ReleaseYear, movie.Duration,
+            movie.Description, movie.PosterUrl, movie.TmdbId, movie.GenreIds, movie.LanguageIds));
+    }
+
+    private void PopulateForm(MovieAdminEditViewModel movie)
+    {
+        form.Title = movie.Title;
+        form.ReleaseYear = movie.ReleaseYear;
+        form.Duration = movie.Duration;
+        form.Description = movie.Description;
+        form.PosterUrl = movie.PosterUrl;
+        tmdbId = movie.TmdbId;
+        form.GenreIds.UnionWith(movie.GenreIds);
+        form.LanguageIds.UnionWith(movie.LanguageIds);
     }
 
     private void Toggle(HashSet<int> set, int id, ChangeEventArgs e)
@@ -222,32 +274,41 @@ else
             var genreIds = form.GenreIds.ToList();
             var languageIds = form.LanguageIds.ToList();
 
-            var saved = IsEdit
-                ? await MovieService.UpdateAsync(Id, new UpdateMovieDto(
-                    form.Title, year, duration, form.Description, form.PosterUrl, genreIds, languageIds))
-                : await MovieService.CreateAsync(new CreateMovieDto(
-                    form.Title, year, duration, form.Description, form.PosterUrl, genreIds, languageIds));
-
-            if (saved.IsSuccess && saved.Value is not null)
+            if (!UsesSampleData)
             {
-                if (IsEdit)
+                var saved = await MovieEditService.UpdateMovieAsync(Id, new MovieEditRequest(
+                    form.Title, year, duration, form.Description, form.PosterUrl, genreIds, languageIds));
+                if (saved.IsSuccess)
                 {
                     message = "Промените са запазени.";
                     messageIsError = false;
                 }
                 else
                 {
-                    // Нов филм: отиваме на редакцията му, за да има собствен адрес.
-                    Navigation.NavigateTo($"admin/movies/{saved.Value.Id}/edit?created=true");
+                    ShowSaveErrors(saved.FieldErrors, saved.Message);
                 }
+                return;
+            }
+
+            var sampleSaved = IsEdit
+                ? await SampleMovieService.UpdateAsync(Id, new UpdateMovieDto(
+                    form.Title, year, duration, form.Description, form.PosterUrl, genreIds, languageIds))
+                : await SampleMovieService.CreateAsync(new CreateMovieDto(
+                    form.Title, year, duration, form.Description, form.PosterUrl, genreIds, languageIds));
+            if (!sampleSaved.IsSuccess || sampleSaved.Value is null)
+            {
+                ShowSaveErrors(sampleSaved.FieldErrors, sampleSaved.Message);
+                return;
+            }
+
+            if (IsEdit)
+            {
+                message = "Промените са запазени в примерните данни.";
+                messageIsError = false;
             }
             else
             {
-                errors = saved.FieldErrors;
-                message = saved.FieldErrors.Count > 0
-                    ? "Проверете отбелязаните полета."
-                    : saved.Message ?? "Филмът не можа да се запази.";
-                messageIsError = true;
+                Navigation.NavigateTo($"admin/movies/{sampleSaved.Value.Id}/edit?sample=true&created=true");
             }
         }
         catch (Exception)
@@ -259,6 +320,15 @@ else
         {
             busy = false;
         }
+    }
+
+    private void ShowSaveErrors(IReadOnlyDictionary<string, string> fieldErrors, string? errorMessage)
+    {
+        errors = fieldErrors;
+        message = fieldErrors.Count > 0
+            ? "Проверете отбелязаните полета."
+            : errorMessage ?? "Филмът не можа да се запази.";
+        messageIsError = true;
     }
 
     private string? ErrorFor(string field) => errors.GetValueOrDefault(field);
