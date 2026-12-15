@@ -22,6 +22,12 @@
                 <input type="text" value="@username" class="form-control" placeholder="Please choose your username." disabled />
                 <label for="username" class="form-label">Username</label>
             </div>
+            @* Член 2: публичното име се показва до ревютата. Празно = „Потребител“. *@
+            <div class="form-floating mb-3">
+                <InputText id="display-name" @bind-Value="Input.DisplayName" class="form-control" maxlength="50" autocomplete="nickname" placeholder="Публично име" />
+                <label for="display-name" class="form-label">Публично име (показва се до вашите ревюта)</label>
+                <ValidationMessage For="() => Input.DisplayName" class="text-danger" />
+            </div>
             <div class="form-floating mb-3">
                 <InputText @bind-Value="Input.PhoneNumber" class="form-control" placeholder="Please enter your phone number." />
                 <label for="phone-number" class="form-label">Phone number</label>
@@ -51,10 +57,25 @@
         phoneNumber = await UserManager.GetPhoneNumberAsync(user);
 
         Input.PhoneNumber ??= phoneNumber;
+
+        // Попълваме името само при отваряне на страницата, за да може потребителят и да го изтрие.
+        if (HttpMethods.IsGet(HttpContext.Request.Method))
+            Input.DisplayName = user.DisplayName;
     }
 
     private async Task OnValidSubmitAsync()
     {
+        string? newDisplayName = string.IsNullOrWhiteSpace(Input.DisplayName) ? null : Input.DisplayName.Trim();
+        if (newDisplayName != user.DisplayName)
+        {
+            user.DisplayName = newDisplayName;
+            var updateResult = await UserManager.UpdateAsync(user);
+            if (!updateResult.Succeeded)
+            {
+                RedirectManager.RedirectToCurrentPageWithStatus("Error: Публичното име не можа да се запише.", HttpContext);
+            }
+        }
+
         if (Input.PhoneNumber != phoneNumber)
         {
             var setPhoneResult = await UserManager.SetPhoneNumberAsync(user, Input.PhoneNumber);
@@ -65,11 +86,15 @@
         }
 
         await SignInManager.RefreshSignInAsync(user);
-        RedirectManager.RedirectToCurrentPageWithStatus("Your profile has been updated", HttpContext);
+        RedirectManager.RedirectToCurrentPageWithStatus("Профилът е обновен.", HttpContext);
     }
 
     private sealed class InputModel
     {
+        [StringLength(50, ErrorMessage = "Публичното име може да е до 50 символа.")]
+        [Display(Name = "Публично име")]
+        public string? DisplayName { get; set; }
+
         [Phone]
         [Display(Name = "Phone number")]
         public string? PhoneNumber { get; set; }
