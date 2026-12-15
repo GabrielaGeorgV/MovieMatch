@@ -2,9 +2,11 @@
 @attribute [Authorize(Roles = "Admin")]
 @using Microsoft.AspNetCore.Authorization
 @using MovieMatch.Web.Components.Shared
-@using MovieMatch.Web.Temporary
+@using MovieMatch.Application.Common
+@using MovieMatch.Application.Import
+@using MovieMatch.Application.Lookups
 @inject IImportService ImportService
-@inject IAdminLookupService LookupService
+@inject ILookupService LookupService
 
 <PageTitle>Импорт – Администрация – MovieMatch</PageTitle>
 
@@ -61,7 +63,7 @@
         else
         {
             <ul class="result-list">
-                @foreach (var item in results)
+                @foreach (var item in results.Skip((resultPage - 1) * ResultsPerPage).Take(ResultsPerPage))
                 {
                     <li class="result card @(selectedTmdbId == item.TmdbId ? "selected" : "")">
                         <span class="thumb" aria-hidden="true">@FirstLetter(item.Title)</span>
@@ -86,6 +88,20 @@
                     </li>
                 }
             </ul>
+            @if (ResultPageCount > 1)
+            {
+                <div style="display: flex; justify-content: center; align-items: center; gap: 1rem; margin-top: 1rem;">
+                    <button type="button" class="btn btn-outline btn-sm"
+                            disabled="@(resultPage == 1)" @onclick="PreviousResults">
+                        ← Предишни
+                    </button>
+                    <span class="muted">Страница @resultPage от @ResultPageCount</span>
+                    <button type="button" class="btn btn-outline btn-sm"
+                            disabled="@(resultPage == ResultPageCount)" @onclick="NextResults">
+                        Следващи →
+                    </button>
+                </div>
+            }
         }
     </section>
 }
@@ -241,6 +257,12 @@
     private Func<Task>? lastAction; // за „Опитай отново“
     private IReadOnlyList<ImportSearchItemViewModel>? results;
 
+    //нови полета от член 3
+    private const int ResultsPerPage = 10;
+    private int resultPage = 1;
+    private int ResultPageCount =>
+        results is null ? 0 : (results.Count + ResultsPerPage - 1) / ResultsPerPage;
+
     // Преглед
     private int? selectedTmdbId;
     private ImportPreviewViewModel? preview;
@@ -279,6 +301,7 @@
             if (found.IsSuccess)
             {
                 results = found.Value;
+                resultPage = 1;
                 currentStep = ImportStep.Choose;
             }
             else if (found.Code == ResultCode.ExternalUnavailable || found.Code == ResultCode.InvalidExternalResponse)
@@ -290,6 +313,22 @@
                 termError = found.FieldErrors.GetValueOrDefault("Term") ?? found.Message;
             }
         });
+    }
+
+    private void PreviousResults()
+    {
+        if (resultPage > 1)
+        {
+            resultPage--;
+        }
+    }
+
+    private void NextResults()
+    {
+        if (resultPage < ResultPageCount)
+        {
+            resultPage++;
+        }
     }
 
     // ===== 2. → 3. Преглед =====

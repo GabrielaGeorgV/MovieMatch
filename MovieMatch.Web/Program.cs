@@ -17,6 +17,10 @@ using MovieMatch.Web.Components;
 using MovieMatch.Web.Components.Account;
 using MovieMatch.Web.Data;
 using MovieMatch.Web.Services;
+using MovieMatch.Data.Seed;
+using System.Net.Http.Headers;
+using MovieMatch.Application.Import;
+using MovieMatch.Application.Import.Tmdb;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -69,6 +73,30 @@ builder.Services.AddScoped<IReviewService, ReviewService>();
 builder.Services.AddScoped<IListService, ListService>();
 builder.Services.AddScoped<IPreferenceService, PreferenceService>();
 builder.Services.AddScoped<IRecommendationService, RecommendationService>();
+// Член 3: импорт на филми от TMDB.
+var tmdbToken = builder.Configuration["Tmdb:ReadAccessToken"];
+
+if (string.IsNullOrWhiteSpace(tmdbToken) && builder.Environment.IsDevelopment())
+{
+    // Няма ключ (например при колегите) → примерни филми без интернет.
+    builder.Services.AddSingleton<ITmdbClient, FakeTmdbClient>();
+}
+else
+{
+    builder.Services.AddHttpClient<ITmdbClient, TmdbClient>(client =>
+    {
+        client.BaseAddress = new Uri("https://api.themoviedb.org/3/");
+        client.Timeout = TimeSpan.FromSeconds(10);
+
+        if (!string.IsNullOrWhiteSpace(tmdbToken))
+        {
+            client.DefaultRequestHeaders.Authorization =
+                new AuthenticationHeaderValue("Bearer", tmdbToken);
+        }
+    });
+}
+
+builder.Services.AddScoped<IImportService, ImportService>();
 
 builder.Services.AddDatabaseDeveloperPageExceptionFilter();
 
@@ -116,6 +144,9 @@ using (var scope = app.Services.CreateScope())
         roleManager,
         userManager,
         builder.Configuration);
+
+    await CatalogSeeder.SeedAsync(
+        services.GetRequiredService<IDbContextFactory<ApplicationDbContext>>());
 }
 
 // Error handling.

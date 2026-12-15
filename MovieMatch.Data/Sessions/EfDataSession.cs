@@ -21,6 +21,8 @@ internal sealed class EfDataSession(ApplicationDbContext context) : IDataSession
 
     public IPreferenceRepository Preferences { get; } = new PreferenceRepository(context);
 
+    public IImportRepository Imports { get; } = new ImportRepository(context);
+
     public async Task SaveChangesAsync(CancellationToken cancellationToken = default)
     {
         try

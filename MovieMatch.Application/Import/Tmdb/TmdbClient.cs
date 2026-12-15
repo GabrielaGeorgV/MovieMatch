@@ -12,7 +12,7 @@ public sealed class TmdbClient(HttpClient httpClient, ILogger<TmdbClient> logger
     private const string Language = "bg-BG";
     private const string FallbackLanguage = "en-US";
     private const string PosterBaseUrl = "https://image.tmdb.org/t/p/w500";
-    private const int MaxSearchResults = 10;
+    private const int MaxSearchResults = 20;
 
     private const string UnavailableMessage = "TMDB не отговаря в момента. Опитайте отново след малко.";
     private const string InvalidResponseMessage = "TMDB върна отговор, който не може да бъде прочетен.";

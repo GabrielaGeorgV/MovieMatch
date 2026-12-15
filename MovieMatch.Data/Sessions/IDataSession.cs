@@ -19,6 +19,8 @@ public interface IDataSession : IAsyncDisposable
 
     IPreferenceRepository Preferences { get; }
 
+    IImportRepository Imports { get; }
+
     Task SaveChangesAsync(CancellationToken cancellationToken = default);
 
     Task SaveChangesInTransactionAsync(
