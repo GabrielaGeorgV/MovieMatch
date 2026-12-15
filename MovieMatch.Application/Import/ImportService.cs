@@ -19,7 +19,7 @@ public sealed class ImportService(
     private const string EmptyTerm = "Въведете заглавие или TMDB номер.";
     private const string CheckFields = "Проверете отбелязаните полета.";
     private const int MinReleaseYear = 1888;
-    private const int MaxYearsAhead = 5;
+    private const int MaxYearsAhead = 2;
     private const int MaxTitleLength = 200;
     private const int MaxDuration = 600;
     private const int MaxGenreNameLength = 50;
