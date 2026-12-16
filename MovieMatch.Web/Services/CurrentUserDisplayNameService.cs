@@ -1,12 +1,16 @@
-﻿using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 using MovieMatch.Application.Interfaces;
-using MovieMatch.Data.Identity;
+using MovieMatch.Data;
 
 namespace MovieMatch.Web.Services;
 
+// Публичното име на влезлия потребител за менюто и профила.
+// Ползва СОБСТВЕН DbContext от фабриката, а не UserManager: менюто се зарежда едновременно
+// със страниците от Account/Manage, които също ползват UserManager, и общият DbContext
+// хвърляше „A second operation was started on this context instance…“.
 internal sealed class CurrentUserDisplayNameService(
     ICurrentUser currentUser,
-    UserManager<ApplicationUser> userManager)
+    IDbContextFactory<ApplicationDbContext> contextFactory)
 {
     public async Task<string> GetAsync(CancellationToken cancellationToken = default)
     {
@@ -15,10 +19,15 @@ internal sealed class CurrentUserDisplayNameService(
         if (string.IsNullOrWhiteSpace(userId))
             return "Потребител";
 
-        var user = await userManager.FindByIdAsync(userId);
+        await using var db = await contextFactory.CreateDbContextAsync(cancellationToken);
+        var displayName = await db.Users
+            .AsNoTracking()
+            .Where(user => user.Id == userId)
+            .Select(user => user.DisplayName)
+            .FirstOrDefaultAsync(cancellationToken);
 
-        return string.IsNullOrWhiteSpace(user?.DisplayName)
+        return string.IsNullOrWhiteSpace(displayName)
             ? "Потребител"
-            : user.DisplayName.Trim();
+            : displayName.Trim();
     }
 }

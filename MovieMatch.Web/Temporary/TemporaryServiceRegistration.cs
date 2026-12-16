@@ -1,6 +1,6 @@
-// ВРЕМЕННО. Регистрира временните услуги на администрацията и временното пълнене на празната база.
+// ВРЕМЕННО. Регистрира обвивката за ролите и временното пълнене на празната база с примерни филми.
 // В Program.cs има ЕДИН ред, който извиква този метод: builder.Services.AddTemporarySampleServices();
-// Махни го заедно с папката Temporary, когато Член 3 и Член 5 качат своите услуги.
+// Махни го заедно с папката Temporary, когато Член 5 добави GetUsersAsync и екипът реши да няма примерни филми.
 //
 // Класът е в namespace Microsoft.Extensions.DependencyInjection нарочно: така Program.cs не се нуждае
 // от "using MovieMatch.Web.Temporary" и временните имена не се бъркат с истинските от MovieMatch.Application.
@@ -13,16 +13,8 @@ public static class TemporaryServiceRegistration
 {
     public static IServiceCollection AddTemporarySampleServices(this IServiceCollection services)
     {
-        // Singleton: едно общо „хранилище“ за всички посетители, докато сайтът работи.
-        services.AddSingleton<SampleStore>();
-
-        // Scoped: по едно копие на услугата за всеки посетител, за да знае кой е влязъл.
-        services.AddScoped<SampleAdminService>();
-        services.AddScoped<IAdminMovieService>(sp => sp.GetRequiredService<SampleAdminService>());
-        services.AddScoped<IAdminLookupService>(sp => sp.GetRequiredService<SampleAdminService>());
-
+        // Роли: обвивка около истинските роли на Identity (вижте SampleAccountService.cs).
         services.AddScoped<IAccountService, SampleAccountService>();
-        services.AddScoped<IImportService, SampleImportService>();
 
         // При стартиране пълни ПРАЗНАТА база с примерни филми (само в Development).
         services.AddHostedService<SampleDatabaseSeeder>();

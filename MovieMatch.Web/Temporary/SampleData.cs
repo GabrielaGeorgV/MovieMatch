@@ -1,8 +1,7 @@
 // ВРЕМЕННИ примерни данни.
-//  • Администрацията (докато Член 3 не е готов) ги държи в паметта чрез SampleStore.
-//  • SampleDatabaseSeeder ги записва в ПРАЗНАТА база, за да има какво да се види в каталога.
+//  • SampleDatabaseSeeder ги записва в ПРАЗНАТА база (само в Development), за да има какво да се види в каталога.
 // Заглавията, годините и продължителностите са на истински филми, но ОЦЕНКИТЕ СА ИЗМИСЛЕНИ
-// и се ползват само в администрацията. В базата не се записват оценки.
+// и не се записват в базата.
 
 namespace MovieMatch.Web.Temporary;
 
@@ -13,7 +12,7 @@ internal sealed record SampleMovie(
     int Duration,
     int[] GenreIds,
     int[] LanguageIds,
-    double? AverageRating,          // измислена средна оценка (само за администрацията)
+    double? AverageRating,          // измислена средна оценка (не се записва в базата)
     string? Description = null,
     string? PosterUrl = null,
     int? TmdbId = null);            // номерът на филма в TMDB (ако е импортиран оттам)
