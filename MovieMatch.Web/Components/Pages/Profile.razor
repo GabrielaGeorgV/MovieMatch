@@ -6,6 +6,7 @@
 @using MovieMatch.Application.Preferences
 @inject IPreferenceService PreferenceService
 @inject ILookupService LookupService
+@inject CurrentUserDisplayNameService DisplayNameService
 
 <PageTitle>Профил – MovieMatch</PageTitle>
 
@@ -75,8 +76,8 @@
         <AuthorizeView>
             <Authorized>
                 <p class="email">
-                    <span class="avatar" aria-hidden="true">@FirstLetter(context.User.Identity?.Name)</span>
-                    <span>@context.User.Identity?.Name</span>
+                    <span class="avatar" aria-hidden="true">@FirstLetter(displayName)</span>
+                    <span>@displayName</span>
                 </p>
             </Authorized>
         </AuthorizeView>
@@ -94,11 +95,14 @@
     private bool busy;
     private string? message;
     private bool messageIsError;
+    private string displayName = "Потребител";
 
     private bool HasChanges => !selected.SetEquals(saved);
 
     protected override async Task OnInitializedAsync()
     {
+        displayName = await DisplayNameService.GetAsync();
+
         genres = await LookupService.GetGenresAsync();
 
         var mine = await PreferenceService.GetMyGenresAsync();

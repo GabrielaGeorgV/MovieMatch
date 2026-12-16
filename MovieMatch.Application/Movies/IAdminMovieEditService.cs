@@ -16,4 +16,6 @@ public interface IAdminMovieEditService
         int movieId,
         MovieEditRequest request,
         CancellationToken cancellationToken = default);
+
+    Task<Result<bool>> DeleteMovieAsync(int movieId, CancellationToken cancellationToken = default);
 }
