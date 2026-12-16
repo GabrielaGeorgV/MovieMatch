@@ -1,4 +1,7 @@
 @inherits LayoutComponentBase
+@using MovieMatch.Application.Interfaces
+@inject IAccessGuard AccessGuard
+@inject NavigationManager Navigation
 
 @* Общата рамка на всяка страница: меню горе, съдържание в средата, долен колонтитул. *@
 <div class="page">
@@ -10,7 +13,7 @@
 
     <footer class="site-footer">
         <p>MovieMatch · учебен проект по „Софтуерни технологии“</p>
-        @* Задължителен надпис по условията на TMDB. TODO: добави и одобреното лого на TMDB (wwwroot/img). *@
+        @* Задължителен надпис по условията на TMDB. *@
         <p class="tmdb">Данните и изображенията на филмите са от TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
     </footer>
 </div>
@@ -20,3 +23,27 @@
     <a href="." class="reload">Презареди</a>
     <span class="dismiss">🗙</span>
 </div>
+
+@code {
+    protected override async Task OnParametersSetAsync()
+    {
+        var currentPath = Navigation
+            .ToBaseRelativePath(Navigation.Uri)
+            .Split('?')[0]
+            .TrimEnd('/');
+
+        if (currentPath.Equals(
+            "Account/Manage/ChangePassword",
+            StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        if (await AccessGuard.MustChangePasswordAsync())
+        {
+            Navigation.NavigateTo(
+                "/Account/Manage/ChangePassword",
+                replace: true);
+        }
+    }
+}

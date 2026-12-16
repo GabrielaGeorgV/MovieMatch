@@ -18,6 +18,7 @@ internal sealed class MovieRepository(ApplicationDbContext context) : IMovieRepo
         MovieFilter filter,
         CancellationToken cancellationToken = default)
     {
+
         var movies = ApplyViewingFilters(
             context.Movies.AsNoTracking(),
             filter.LanguageId, filter.YearFrom, filter.YearTo, filter.MaxDuration);
@@ -207,6 +208,26 @@ internal sealed class MovieRepository(ApplicationDbContext context) : IMovieRepo
         return details.SingleOrDefaultAsync(cancellationToken);
     }
 
+    public async Task<bool> HasUserDataAsync(
+        int movieId,
+        CancellationToken cancellationToken = default)
+    {
+        return await context.Ratings.AnyAsync(
+                   rating => rating.MovieId == movieId,
+                   cancellationToken)
+            || await context.Reviews.AnyAsync(
+                   review => review.MovieId == movieId,
+                   cancellationToken)
+            || await context.WatchlistItems.AnyAsync(
+                   item => item.MovieId == movieId,
+                   cancellationToken);
+    }
+
+    public void Remove(Movie movie)
+    {
+        context.Movies.Remove(movie);
+    }
+
     private static IQueryable<Movie> ApplyViewingFilters(
         IQueryable<Movie> movies,
         int? languageId,
@@ -236,4 +257,6 @@ internal sealed class MovieRepository(ApplicationDbContext context) : IMovieRepo
 
         return movies;
     }
+
+
 }

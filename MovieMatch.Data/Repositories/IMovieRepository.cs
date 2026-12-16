@@ -27,4 +27,11 @@ public interface IMovieRepository
         int movieId,
         string userId,
         CancellationToken cancellationToken = default);
+
+    Task<bool> HasUserDataAsync(
+        int movieId,
+        CancellationToken cancellationToken = default);
+
+    void Remove(Movie movie);
+
 }

@@ -1,5 +1,6 @@
 @implements IDisposable
 @inject NavigationManager NavigationManager
+@inject CurrentUserDisplayNameService DisplayNameService
 
 <header class="site-header">
     <div class="header-inner">
@@ -35,7 +36,7 @@
             <div class="account">
                 <AuthorizeView>
                     <Authorized>
-                        <NavLink href="Account/Manage" class="user-name">@context.User.Identity?.Name</NavLink>
+                        <NavLink href="Account/Manage" class="user-name">@displayName</NavLink>
                         <form action="Account/Logout" method="post">
                             <AntiforgeryToken />
                             <input type="hidden" name="ReturnUrl" value="@($"/{currentUrl}")" />
@@ -59,10 +60,14 @@
     // Дали менюто на телефон е отворено.
     private bool menuOpen;
 
-    protected override void OnInitialized()
+    private string displayName = "Потребител";
+
+    protected override async Task OnInitializedAsync()
     {
-        currentUrl = NavigationManager.ToBaseRelativePath(NavigationManager.Uri);
-        NavigationManager.LocationChanged += OnLocationChanged;
+    currentUrl = NavigationManager.ToBaseRelativePath(NavigationManager.Uri);
+    NavigationManager.LocationChanged += OnLocationChanged;
+
+    displayName = await DisplayNameService.GetAsync();
     }
 
     // При смяна на страницата запомняме новия адрес и затваряме менюто.
