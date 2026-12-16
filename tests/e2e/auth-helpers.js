@@ -18,13 +18,18 @@ async function checkEmailValidation(page, submit) {
   }
 }
 
-async function submitLogin(page, email, password) {
+async function submitLogin(page, email, password, { rememberMe } = {}) {
   await page.goto('/Account/Login');
   const form = page.locator('form').filter({
     has: page.locator('input[name="Input.Password"]'),
   });
   await form.locator('input[name="Input.Email"]').fill(email);
   await form.locator('input[name="Input.Password"]').fill(password);
+  if (rememberMe !== undefined) {
+    const checkbox = form.getByRole('checkbox', { name: 'Remember me', exact: true });
+    await checkbox.setChecked(rememberMe);
+    await expect(checkbox).toBeChecked({ checked: rememberMe });
+  }
   await form.getByRole('button', { name: /^(log in|sign in|вход|влез)$/i }).click();
 }
 

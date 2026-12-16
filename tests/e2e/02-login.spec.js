@@ -1,5 +1,8 @@
 const { randomUUID } = require('node:crypto');
-const { test, expect } = require('@playwright/test');
+const { mkdtemp, rm } = require('node:fs/promises');
+const { tmpdir } = require('node:os');
+const { join } = require('node:path');
+const { chromium, test, expect } = require('@playwright/test');
 const { checkEmailValidation, expectLoginPage, logoutButton, submitLogin, submitRegistration, verifySignedIn } = require('./auth-helpers');
 
 test.describe('Login', () => {
@@ -92,4 +95,66 @@ test.describe('Login', () => {
       await expectLoginPage(page);
     });
   });
+
+  for (const [id, rememberMe, outcome] of [
+    ['AC-01.16', true, 'the same account stays signed in'],
+    ['AC-01.17', false, 'sign-in is required again'],
+  ]) {
+    const state = rememberMe ? 'enabled' : 'disabled';
+    test(`${id} — Verify ${outcome} after browser restart with Remember me ${state}`, async ({ page, baseURL }, testInfo) => {
+      test.setTimeout(60_000);
+      const email = `remember-${randomUUID()}@example.test`;
+      const displayName = `QA-${randomUUID()}`;
+      const password = 'MovieMatch123';
+
+      await test.step('Register the account in a separate session', async () => {
+        await page.goto('/Account/Register');
+        await submitRegistration(page, email, password, { displayName });
+        await verifySignedIn(page, displayName);
+      });
+
+      const profile = await mkdtemp(join(tmpdir(), 'moviematch-e2e-'));
+      async function withProfile(action) {
+        const context = await chromium.launchPersistentContext(profile, {
+          baseURL, channel: 'chromium', headless: testInfo.project.use.headless ?? true,
+        });
+        try {
+          const tab = context.pages()[0] ?? await context.newPage();
+          await action(tab);
+        } finally {
+          await context.close();
+        }
+      }
+
+      async function expectLists(tab) {
+        await expect(tab).toHaveURL(/\/my-lists\/?(?:[?#]|$)/i);
+        await expect(tab.getByRole('heading', { level: 1, name: 'Моите списъци' })).toBeVisible();
+        await verifySignedIn(tab, displayName);
+      }
+
+      try {
+        await test.step(`Sign in with Remember me ${state}, open My lists and close Chromium`, async () => {
+          await withProfile(async tab => {
+            await submitLogin(tab, email, password, { rememberMe });
+            await verifySignedIn(tab, displayName);
+            await tab.goto('/my-lists');
+            await expectLists(tab);
+          });
+        });
+        await test.step(`Restart Chromium with the same profile and verify ${outcome}`, async () => {
+          await withProfile(async tab => {
+            await tab.goto('/my-lists');
+            if (rememberMe) {
+              await expectLists(tab);
+            } else {
+              await expectLoginPage(tab);
+              await expect(logoutButton(tab)).toHaveCount(0);
+            }
+          });
+        });
+      } finally {
+        await rm(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+      }
+    });
+  }
 });
