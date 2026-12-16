@@ -1,17 +1,17 @@
 const { randomUUID } = require('node:crypto');
 const { test, expect } = require('@playwright/test');
-const { checkEmailValidation, submitLogin, submitRegistration } = require('./auth-helpers');
+const { checkEmailValidation, submitLogin, submitRegistration, verifySignedIn } = require('./auth-helpers');
 
 test.describe('Login', () => {
   test('AC-01.06 — Verify successful login with valid credentials', async ({ page, browser, baseURL }) => {
     const email = `signin-${randomUUID()}@example.test`;
+    const displayName = `QA-${randomUUID()}`;
     const password = 'MovieMatch123';
 
     await test.step('Create the account for this test', async () => {
       await page.goto('/Account/Register');
-      await submitRegistration(page, email, password);
-      await expect(page.getByRole('banner').getByRole('link', { name: email, exact: true }))
-        .toBeVisible();
+      await submitRegistration(page, email, password, { displayName });
+      await verifySignedIn(page, displayName);
     });
 
     const guestContext = await browser.newContext({ baseURL });
@@ -23,8 +23,7 @@ test.describe('Login', () => {
       });
 
       await test.step('Verify the account is signed in', async () => {
-        await expect(guestPage.getByRole('banner').getByRole('link', { name: email, exact: true }))
-          .toBeVisible();
+        await verifySignedIn(guestPage, displayName);
       });
     } finally {
       await guestContext.close();
@@ -37,13 +36,13 @@ test.describe('Login', () => {
 
   test('AC-01.08 — Verify login is rejected with an incorrect password', async ({ page, browser, baseURL }) => {
     const email = `signin-invalid-${randomUUID()}@example.test`;
+    const displayName = `QA-${randomUUID()}`;
     const password = 'MovieMatch123';
 
     await test.step('Create the account for this test', async () => {
       await page.goto('/Account/Register');
-      await submitRegistration(page, email, password);
-      await expect(page.getByRole('banner').getByRole('link', { name: email, exact: true }))
-        .toBeVisible();
+      await submitRegistration(page, email, password, { displayName });
+      await verifySignedIn(page, displayName);
     });
 
     const guestContext = await browser.newContext({ baseURL });

@@ -1,12 +1,12 @@
 const { randomUUID } = require('node:crypto');
 const { test, expect } = require('@playwright/test');
-const { checkEmailValidation, submitRegistration } = require('./auth-helpers');
+const { checkEmailValidation, submitRegistration, logoutButton, verifySignedIn } = require('./auth-helpers');
 
 const passwordCases = [
   {
     label: 'Reject a 7-character password',
     password: 'Abc1234',
-    message: 'Passwords must be at least 8 characters.',
+    message: /at least 8 (?:and at max 100 )?characters/i,
   },
   {
     label: 'Accept an 8-character password',
@@ -43,6 +43,7 @@ const passwordCases = [
 test.describe('Registration', () => {
   test('AC-01.01 — Verify successful registration with valid credentials', async ({ page }) => {
     const email = `registration-${randomUUID()}@example.test`;
+    const displayName = `QA-${randomUUID()}`;
     const password = 'MovieMatch123';
 
     await test.step('Open the registration page', async () => {
@@ -50,26 +51,23 @@ test.describe('Registration', () => {
     });
 
     await test.step('Submit valid registration details', async () => {
-      await submitRegistration(page, email, password);
+      await submitRegistration(page, email, password, { displayName });
     });
 
     await test.step('Verify the new account is signed in', async () => {
-      await expect(
-        page.getByRole('banner').getByRole('link', { name: email, exact: true }),
-      ).toBeVisible();
+      await verifySignedIn(page, displayName);
     });
   });
 
   test('AC-01.02 — Verify registration is rejected for an existing email', async ({ page, browser, baseURL }) => {
     const email = `registration-${randomUUID()}@example.test`;
+    const displayName = `QA-${randomUUID()}`;
     const password = 'MovieMatch123';
 
     await test.step('Create an account with a unique email address', async () => {
       await page.goto('/Account/Register');
-      await submitRegistration(page, email, password);
-      await expect(
-        page.getByRole('banner').getByRole('link', { name: email, exact: true }),
-      ).toBeVisible();
+      await submitRegistration(page, email, password, { displayName });
+      await verifySignedIn(page, displayName);
     });
 
     const guestContext = await browser.newContext({ baseURL });
@@ -84,9 +82,9 @@ test.describe('Registration', () => {
       await test.step('Verify the duplicate email error and confirm the guest stays signed out', async () => {
         await expect(guestPage.getByRole('alert').filter({ hasText: 'already taken' }))
           .toContainText(`Email '${email}' is already taken.`);
-        await expect(
-          guestPage.getByRole('banner').getByRole('link', { name: email, exact: true }),
-        ).toHaveCount(0);
+        await expect(logoutButton(guestPage)).toHaveCount(0);
+        await guestPage.goto('/Account/Manage');
+        await expect(guestPage).toHaveURL(/\/Account\/Login(?:[?#]|$)/i);
       });
     } finally {
       await guestContext.close();
@@ -101,16 +99,16 @@ test.describe('Registration', () => {
   });
 
   test('AC-01.04 — Verify password requirements during registration', async ({ page, context }) => {
-    test.setTimeout(60_000);
+    test.setTimeout(90_000);
     for (const { label, password, message, accepted } of passwordCases) {
       await test.step(label, async () => {
         await context.clearCookies();
         await page.goto('/Account/Register');
         const email = `password-rules-${randomUUID()}@example.test`;
-        await submitRegistration(page, email, password);
+        const displayName = accepted ? `QA-${randomUUID()}` : null;
+        await submitRegistration(page, email, password, { displayName });
         if (accepted) {
-          const account = page.getByRole('banner').getByRole('link', { name: email, exact: true });
-          await expect.soft(account, label).toBeVisible();
+          await verifySignedIn(page, displayName, expect.soft);
         } else {
           const error = page.getByRole('alert').filter({ hasText: message });
           await expect.soft(error, label).toBeVisible();
@@ -126,7 +124,7 @@ test.describe('Registration', () => {
     });
 
     await test.step('Submit registration with mismatched passwords', async () => {
-      await submitRegistration(page, 'registration-test@example.test', 'MovieMatch123', 'Different123');
+      await submitRegistration(page, 'registration-test@example.test', 'MovieMatch123', { confirmation: 'Different123' });
     });
 
     await test.step('Verify the password mismatch message', async () => {

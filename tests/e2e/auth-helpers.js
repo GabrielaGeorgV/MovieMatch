@@ -28,13 +28,28 @@ async function submitLogin(page, email, password) {
   await form.getByRole('button', { name: /^(log in|sign in|вход|влез)$/i }).click();
 }
 
-async function submitRegistration(page, email, password, confirmation = password) {
+async function submitRegistration(page, email, password, { confirmation = password, displayName = null } = {}) {
   const registerButton = page.getByRole('button', { name: 'Register', exact: true });
   const form = page.locator('form').filter({ has: registerButton });
   await form.locator('input[name="Input.Email"]').fill(email);
   await form.locator('input[name="Input.Password"]').fill(password);
+  if (displayName !== null) {
+    await form.getByLabel('Публично име (по желание)', { exact: true }).fill(displayName);
+  }
   await form.locator('input[name="Input.ConfirmPassword"]').fill(confirmation);
   await registerButton.click();
 }
 
-module.exports = { checkEmailValidation, submitLogin, submitRegistration };
+function logoutButton(page) {
+  return page.getByRole('banner').getByRole('button', { name: /^(изход|log out|logout|sign out)$/i });
+}
+
+async function verifySignedIn(page, displayName, check = expect) {
+  await check(logoutButton(page), 'The signed-in menu offers logout').toBeVisible();
+  const account = page.getByRole('banner').getByRole('link', { name: displayName, exact: true });
+  await check(account, 'The menu shows the expected display name').toBeVisible();
+  await check(account, 'The name links to account management')
+    .toHaveAttribute('href', /^\/?Account\/Manage\/?$/i);
+}
+
+module.exports = { checkEmailValidation, logoutButton, submitLogin, submitRegistration, verifySignedIn };
