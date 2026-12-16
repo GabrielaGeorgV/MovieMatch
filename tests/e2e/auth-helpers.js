@@ -52,4 +52,10 @@ async function verifySignedIn(page, displayName, check = expect) {
     .toHaveAttribute('href', /^\/?Account\/Manage\/?$/i);
 }
 
-module.exports = { checkEmailValidation, logoutButton, submitLogin, submitRegistration, verifySignedIn };
+async function expectLoginPage(page) {
+  await expect(page).toHaveURL(/\/Account\/Login\/?(?:[?#]|$)/i);
+  await expect(page.getByRole('heading', { name: 'Log in', exact: true })).toBeVisible();
+  await expect(page.locator('input[name="Input.Password"]')).toBeVisible();
+}
+
+module.exports = { checkEmailValidation, expectLoginPage, logoutButton, submitLogin, submitRegistration, verifySignedIn };
