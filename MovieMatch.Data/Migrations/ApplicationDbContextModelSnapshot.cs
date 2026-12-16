@@ -215,10 +215,6 @@ namespace MovieMatch.Data.Migrations
                     b.Property<int>("DurationMinutes")
                         .HasColumnType("int");
 
-                    b.Property<string>("ImdbId")
-                        .HasMaxLength(30)
-                        .HasColumnType("nvarchar(30)");
-
                     b.Property<string>("PosterUrl")
                         .HasMaxLength(2048)
                         .HasColumnType("nvarchar(2048)");
@@ -238,10 +234,6 @@ namespace MovieMatch.Data.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("DurationMinutes");
-
-                    b.HasIndex("ImdbId")
-                        .IsUnique()
-                        .HasFilter("[ImdbId] IS NOT NULL");
 
                     b.HasIndex("ReleaseYear");
 

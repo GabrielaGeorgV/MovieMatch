@@ -1,0 +1,11 @@
+@* Грешка под поле във форма. Id-то се свързва с полето чрез aria-describedby,
+   за да я прочете и екранният четец. *@
+@if (!string.IsNullOrWhiteSpace(Text))
+{
+    <p class="field-error" id="@Id">⚠ @Text</p>
+}
+
+@code {
+    [Parameter] public string? Text { get; set; }
+    [Parameter] public string? Id { get; set; }
+}

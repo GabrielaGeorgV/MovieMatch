@@ -1,0 +1,133 @@
+/* ===== Търсене и филтри ===== */
+.filters {
+    display: grid;
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+}
+
+.search {
+    display: flex;
+    gap: 0.5rem;
+}
+
+    .search .form-control {
+        flex: 1;
+        border-radius: 999px;
+        padding-left: 1.1rem;
+    }
+
+.filter-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 0.75rem;
+}
+
+.field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    flex: 1 1 150px;
+    min-width: 0;
+}
+
+    .field.small {
+        flex: 0 1 120px;
+    }
+
+    .field > span {
+        font-size: 0.8rem;
+        font-weight: 600;
+        color: var(--text-muted);
+    }
+
+.direction {
+    white-space: nowrap;
+}
+
+.field-errors {
+    margin: 0;
+    padding: 0.6rem 1rem;
+    list-style: none;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--danger);
+    color: var(--danger);
+    background: rgba(255, 122, 112, 0.08);
+}
+
+/* Избраните филтри като бутончета. */
+.active-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.chip {
+    font: inherit;
+    font-size: 0.88rem;
+    font-weight: 600;
+    padding: 0.35rem 0.85rem;
+    border-radius: 999px;
+    cursor: pointer;
+    color: var(--accent);
+    background: rgba(46, 230, 182, 0.12);
+    border: 1px solid rgba(46, 230, 182, 0.45);
+}
+
+    .chip:hover {
+        background: rgba(46, 230, 182, 0.2);
+    }
+
+.clear-all {
+    font-size: 0.88rem;
+    margin-left: 0.25rem;
+}
+
+/* ===== Резултати ===== */
+.status {
+    margin: 0 0 1rem;
+    font-size: 0.9rem;
+}
+
+/* Решетка с карти: 2 колони на телефон, повече на по-широк екран. */
+.grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    gap: 1rem;
+    transition: opacity 0.15s ease;
+}
+
+    .grid.is-loading {
+        opacity: 0.55;
+    }
+
+@media (min-width: 768px) {
+    .grid {
+        grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+        gap: 1.25rem;
+    }
+}
+
+/* Празен резултат. */
+.empty {
+    text-align: center;
+    padding: 2.5rem 1.5rem;
+}
+
+.empty-icon {
+    font-size: 2.5rem;
+    margin: 0 0 0.5rem;
+}
+
+/* На телефон търсачката и филтрите са една под друга. */
+@media (max-width: 575.98px) {
+    .field,
+    .field.small {
+        flex: 1 1 calc(50% - 0.75rem);
+    }
+
+    .direction {
+        flex: 1 1 100%;
+    }
+}

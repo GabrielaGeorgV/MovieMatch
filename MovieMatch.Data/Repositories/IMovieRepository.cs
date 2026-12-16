@@ -13,6 +13,10 @@ public interface IMovieRepository
 
     Task<Movie?> FindAsync(int movieId, CancellationToken cancellationToken = default);
 
+    void Add(Movie movie);
+    Task<bool> DeleteAsync(int movieId, CancellationToken cancellationToken = default);
+    Task<Movie?> FindForUpdateAsync(int movieId, CancellationToken cancellationToken = default);
+
     Task<bool> ExistsAsync(int movieId, CancellationToken cancellationToken = default);
 
     Task<MoviePublicFeedbackData?> GetPublicFeedbackAsync(
@@ -22,13 +26,6 @@ public interface IMovieRepository
     Task<MoviePersonalDetailsData?> GetPersonalDetailsAsync(
         int movieId,
         string userId,
-        CancellationToken cancellationToken = default);
-
-
-    void Add(Movie movie);
-
-    Task<Movie?> FindForUpdateAsync(
-        int movieId,
         CancellationToken cancellationToken = default);
 
     Task<bool> HasUserDataAsync(

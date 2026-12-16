@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using MovieMatch.Application.Genres;
 using MovieMatch.Application.Interfaces;
 using MovieMatch.Application.Lists;
 using MovieMatch.Application.Lookups;
@@ -16,6 +17,10 @@ using MovieMatch.Web.Components;
 using MovieMatch.Web.Components.Account;
 using MovieMatch.Web.Data;
 using MovieMatch.Web.Services;
+using MovieMatch.Data.Seed;
+using System.Net.Http.Headers;
+using MovieMatch.Application.Import;
+using MovieMatch.Application.Import.Tmdb;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -69,6 +74,8 @@ builder.Services.AddDbContextFactory<ApplicationDbContext>(options =>
 // Application services.
 builder.Services.AddScoped<IDataSessionFactory, EfDataSessionFactory>();
 builder.Services.AddScoped<IMovieService, MovieService>();
+builder.Services.AddScoped<IAdminMovieEditService, AdminMovieEditService>();
+builder.Services.AddScoped<IGenreService, GenreService>();
 builder.Services.AddScoped<ILookupService, LookupService>();
 builder.Services.AddScoped<ICurrentUser, BlazorCurrentUser>();
 builder.Services.AddScoped<IRatingService, RatingService>();
@@ -76,6 +83,30 @@ builder.Services.AddScoped<IReviewService, ReviewService>();
 builder.Services.AddScoped<IListService, ListService>();
 builder.Services.AddScoped<IPreferenceService, PreferenceService>();
 builder.Services.AddScoped<IRecommendationService, RecommendationService>();
+// Член 3: импорт на филми от TMDB.
+var tmdbToken = builder.Configuration["Tmdb:ReadAccessToken"];
+
+if (string.IsNullOrWhiteSpace(tmdbToken) && builder.Environment.IsDevelopment())
+{
+    // Няма ключ (например при колегите) → примерни филми без интернет.
+    builder.Services.AddSingleton<ITmdbClient, FakeTmdbClient>();
+}
+else
+{
+    builder.Services.AddHttpClient<ITmdbClient, TmdbClient>(client =>
+    {
+        client.BaseAddress = new Uri("https://api.themoviedb.org/3/");
+        client.Timeout = TimeSpan.FromSeconds(10);
+
+        if (!string.IsNullOrWhiteSpace(tmdbToken))
+        {
+            client.DefaultRequestHeaders.Authorization =
+                new AuthenticationHeaderValue("Bearer", tmdbToken);
+        }
+    });
+}
+
+builder.Services.AddScoped<IImportService, ImportService>();
 
 builder.Services.AddDatabaseDeveloperPageExceptionFilter();
 
@@ -102,6 +133,10 @@ builder.Services.AddSingleton<
     IEmailSender<ApplicationUser>,
     IdentityNoOpEmailSender>();
 
+// ВРЕМЕННО (Член 2): администрацията с примерни данни и пълнене на празната база с примерни филми.
+// Махни този ред заедно с папката MovieMatch.Web/Temporary, когато Член 3 и Член 5 качат своите услуги.
+builder.Services.AddTemporarySampleServices();
+
 var app = builder.Build();
 
 // Seed roles and initial admin account.
@@ -119,6 +154,9 @@ using (var scope = app.Services.CreateScope())
         roleManager,
         userManager,
         builder.Configuration);
+
+    await CatalogSeeder.SeedAsync(
+        services.GetRequiredService<IDbContextFactory<ApplicationDbContext>>());
 }
 
 // Error handling.

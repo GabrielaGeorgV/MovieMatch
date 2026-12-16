@@ -5,6 +5,15 @@ namespace MovieMatch.Data.Repositories;
 
 internal sealed class MovieRepository(ApplicationDbContext context) : IMovieRepository
 {
+    public void Add(Movie movie) => context.Movies.Add(movie);
+
+    public async Task<bool> DeleteAsync(int movieId, CancellationToken cancellationToken = default)
+    {
+        var deleted = await context.Movies.Where(movie => movie.Id == movieId)
+            .ExecuteDeleteAsync(cancellationToken);
+        return deleted > 0;
+    }
+
     public async Task<MovieDataPage> SearchAsync(
         MovieFilter filter,
         CancellationToken cancellationToken = default)
@@ -129,6 +138,16 @@ internal sealed class MovieRepository(ApplicationDbContext context) : IMovieRepo
             .SingleOrDefaultAsync(movie => movie.Id == movieId, cancellationToken);
     }
 
+    public Task<Movie?> FindForUpdateAsync(int movieId, CancellationToken cancellationToken = default)
+    {
+        return context.Movies
+            .AsTracking()
+            .Include(movie => movie.MovieGenres)
+            .Include(movie => movie.MovieLanguages)
+            .AsSplitQuery()
+            .SingleOrDefaultAsync(movie => movie.Id == movieId, cancellationToken);
+    }
+
     public Task<bool> ExistsAsync(int movieId, CancellationToken cancellationToken = default)
     {
         return context.Movies.AnyAsync(movie => movie.Id == movieId, cancellationToken);
@@ -152,6 +171,10 @@ internal sealed class MovieRepository(ApplicationDbContext context) : IMovieRepo
                     .ThenByDescending(review => review.Id)
                     .Select(review => new MovieReviewData(
                         review.Id,
+                        context.Users
+                            .Where(user => user.Id == review.UserId)
+                            .Select(user => user.DisplayName)
+                            .FirstOrDefault(),
                         review.Text,
                         review.CreatedAtUtc,
                         review.UpdatedAtUtc))
@@ -183,23 +206,6 @@ internal sealed class MovieRepository(ApplicationDbContext context) : IMovieRepo
                     .FirstOrDefault());
 
         return details.SingleOrDefaultAsync(cancellationToken);
-    }
-
-    public void Add(Movie movie)
-    {
-        context.Movies.Add(movie);
-    }
-
-    public Task<Movie?> FindForUpdateAsync(
-        int movieId,
-        CancellationToken cancellationToken = default)
-    {
-        return context.Movies
-            .Include(movie => movie.MovieGenres)
-            .Include(movie => movie.MovieLanguages)
-            .SingleOrDefaultAsync(
-                movie => movie.Id == movieId,
-                cancellationToken);
     }
 
     public async Task<bool> HasUserDataAsync(

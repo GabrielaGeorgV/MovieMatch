@@ -1,23 +1,27 @@
-﻿@inherits LayoutComponentBase
-@using Microsoft.AspNetCore.Components.Authorization
+@inherits LayoutComponentBase
 @using MovieMatch.Application.Interfaces
 @inject IAccessGuard AccessGuard
 @inject NavigationManager Navigation
 
-<AuthorizeView>
-    <Authorized>
-        <div class="d-flex justify-content-end p-3">
-            <Logout />
-        </div>
-    </Authorized>
-</AuthorizeView>
+@* Общата рамка на всяка страница: меню горе, съдържание в средата, долен колонтитул. *@
+<div class="page">
+    <NavMenu />
 
-@Body
+    <main class="content">
+        @Body
+    </main>
 
-<div id="blazor-error-ui">
-    An unhandled error has occurred.
-    <a href="" class="reload">Reload</a>
-    <a class="dismiss">🗙</a>
+    <footer class="site-footer">
+        <p>MovieMatch · учебен проект по „Софтуерни технологии“</p>
+        @* Задължителен надпис по условията на TMDB. *@
+        <p class="tmdb">Данните и изображенията на филмите са от TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
+    </footer>
+</div>
+
+<div id="blazor-error-ui" data-nosnippet>
+    Възникна неочаквана грешка.
+    <a href="." class="reload">Презареди</a>
+    <span class="dismiss">🗙</span>
 </div>
 
 @code {
@@ -27,7 +31,6 @@
             .ToBaseRelativePath(Navigation.Uri)
             .Split('?')[0]
             .TrimEnd('/');
-
 
         if (currentPath.Equals(
             "Account/Manage/ChangePassword",

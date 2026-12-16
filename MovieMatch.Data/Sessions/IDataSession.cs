@@ -7,6 +7,8 @@ public interface IDataSession : IAsyncDisposable
 {
     IMovieRepository Movies { get; }
 
+    IGenreRepository Genres { get; }
+
     ICatalogLookupRepository CatalogLookups { get; }
 
     IRatingRepository Ratings { get; }
@@ -16,6 +18,8 @@ public interface IDataSession : IAsyncDisposable
     IReviewRepository Reviews { get; }
 
     IPreferenceRepository Preferences { get; }
+
+    IImportRepository Imports { get; }
 
     Task SaveChangesAsync(CancellationToken cancellationToken = default);
 

@@ -1,0 +1,24 @@
+.intro {
+    max-width: 70ch;
+    margin: 0 0 1rem;
+}
+
+.table-card {
+    padding: 0.25rem 0.75rem;
+    max-width: 860px;
+}
+
+.email {
+    word-break: break-all;
+    margin-right: 0.5rem;
+}
+
+.note {
+    font-size: 0.85rem;
+    margin-top: 0.75rem;
+}
+
+.btn-sm {
+    padding: 0.3rem 0.8rem;
+    font-size: 0.85rem;
+}

@@ -1,0 +1,357 @@
+@page "/admin/movies/new"
+@page "/admin/movies/{Id:int}/edit"
+@attribute [Authorize(Roles = "Admin")]
+@using Microsoft.AspNetCore.Authorization
+@using MovieMatch.Application.Movies
+@using MovieMatch.Web.Components.Shared
+@using MovieMatch.Web.Temporary
+@using CatalogLookupItem = MovieMatch.Application.Lookups.LookupItem
+@inject IAdminMovieService SampleMovieService
+@inject IAdminLookupService SampleLookupService
+@inject IAdminMovieEditService MovieEditService
+@inject MovieMatch.Application.Lookups.ILookupService CatalogLookups
+@inject NavigationManager Navigation
+
+<PageTitle>@(IsEdit ? "Редакция на филм" : "Нов филм") – Администрация – MovieMatch</PageTitle>
+
+<h1>Администрация</h1>
+<AdminNav />
+
+<a class="back" href="@BackUrl">← Към филмите</a>
+
+@if (notFound)
+{
+    <div class="card">
+        <h2>Филмът не е намерен</h2>
+        <p class="muted">Може би е изтрит.</p>
+        <a class="btn btn-primary" href="@BackUrl">Към филмите</a>
+    </div>
+}
+else if (loadError is not null)
+{
+    <ResultMessage Text="@loadError" IsError="true" />
+}
+else if (loading)
+{
+    <p class="muted">Зареждане…</p>
+}
+else
+{
+    <form class="movie-form card" @onsubmit="SaveAsync" @onsubmit:preventDefault novalidate>
+        <div class="form-head">
+            <h2>@(IsEdit ? "Редакция на филм" : "Нов филм")@(UsesSampleData ? " (примерни данни)" : "")</h2>
+            @if (IsEdit && !UsesSampleData)
+            {
+                <a href="@($"movies/{Id}")">Виж страницата на филма ↗</a>
+            }
+        </div>
+
+        <ResultMessage Text="@message" IsError="@messageIsError" />
+
+        <div class="grid">
+            @* ===== Заглавие ===== *@
+            <div class="field wide">
+                <label class="form-label" for="title">Заглавие *</label>
+                <input id="title" class="form-control" maxlength="200" @bind="form.Title" @bind:event="oninput"
+                       aria-invalid="@Invalid("Title")" aria-describedby="title-error" />
+                <FieldError Text="@ErrorFor("Title")" Id="title-error" />
+            </div>
+
+            @* ===== Година и продължителност ===== *@
+            <div class="field">
+                <label class="form-label" for="year">Година *</label>
+                <input id="year" type="number" class="form-control" min="1888" max="@maxYear" inputmode="numeric"
+                       @bind="form.ReleaseYear" @bind:event="oninput" aria-invalid="@Invalid("ReleaseYear")" aria-describedby="year-error" />
+                <FieldError Text="@ErrorFor("ReleaseYear")" Id="year-error" />
+            </div>
+
+            <div class="field">
+                <label class="form-label" for="duration">Продължителност (мин) *</label>
+                <input id="duration" type="number" class="form-control" min="1" max="600" inputmode="numeric"
+                       @bind="form.Duration" @bind:event="oninput" aria-invalid="@Invalid("Duration")" aria-describedby="duration-error" />
+                <FieldError Text="@ErrorFor("Duration")" Id="duration-error" />
+            </div>
+
+            @* ===== Жанрове ===== *@
+            <fieldset class="field wide" aria-describedby="genres-error">
+                <legend class="form-label">Жанрове * <span class="hint">(поне един)</span></legend>
+                <div class="chip-options">
+                    @foreach (var genre in genres)
+                    {
+                        <label class="check-chip @(form.GenreIds.Contains(genre.Id) ? "on" : "")">
+                            <input type="checkbox" checked="@form.GenreIds.Contains(genre.Id)"
+                                   @onchange="e => Toggle(form.GenreIds, genre.Id, e)" />
+                            <span>@genre.Name</span>
+                        </label>
+                    }
+                </div>
+                <FieldError Text="@ErrorFor("GenreIds")" Id="genres-error" />
+            </fieldset>
+
+            @* ===== Езици ===== *@
+            <fieldset class="field wide" aria-describedby="languages-error">
+                <legend class="form-label">Езици * <span class="hint">(поне един)</span></legend>
+                <div class="chip-options">
+                    @foreach (var language in languages)
+                    {
+                        <label class="check-chip @(form.LanguageIds.Contains(language.Id) ? "on" : "")">
+                            <input type="checkbox" checked="@form.LanguageIds.Contains(language.Id)"
+                                   @onchange="e => Toggle(form.LanguageIds, language.Id, e)" />
+                            <span>@language.Name</span>
+                        </label>
+                    }
+                </div>
+                <FieldError Text="@ErrorFor("LanguageIds")" Id="languages-error" />
+            </fieldset>
+
+            @* ===== Описание и постер (по желание) ===== *@
+            <div class="field wide">
+                <label class="form-label" for="description">Описание <span class="hint">(по желание)</span></label>
+                <textarea id="description" class="form-control" rows="4" @bind="form.Description" @bind:event="oninput"
+                          aria-invalid="@Invalid("Description")" aria-describedby="description-error"></textarea>
+                <FieldError Text="@ErrorFor("Description")" Id="description-error" />
+            </div>
+
+            <div class="field wide">
+                <label class="form-label" for="poster">Адрес на постер <span class="hint">(по желание)</span></label>
+                <input id="poster" type="url" class="form-control" placeholder="https://…" @bind="form.PosterUrl" @bind:event="oninput"
+                       aria-invalid="@Invalid("PosterUrl")" aria-describedby="poster-error" />
+                <FieldError Text="@ErrorFor("PosterUrl")" Id="poster-error" />
+            </div>
+
+            @if (tmdbId is not null)
+            {
+                <div class="field">
+                    <span class="form-label">TMDB номер</span>
+                    <span class="readonly">@tmdbId <span class="hint">(не се променя)</span></span>
+                </div>
+            }
+        </div>
+
+        <div class="form-actions">
+            <a class="btn btn-outline" href="@BackUrl">Отказ</a>
+            <button type="submit" class="btn btn-primary" disabled="@busy">
+                @(busy ? "Записване…" : IsEdit ? "Запази промените" : "Създай филма")
+            </button>
+        </div>
+    </form>
+}
+
+@code {
+    /// <summary>0 при нов филм, иначе номерът от адреса /admin/movies/5/edit.</summary>
+    [Parameter] public int Id { get; set; }
+
+    /// <summary>true, когато идваме тук веднага след създаване на филм.</summary>
+    [SupplyParameterFromQuery(Name = "created")] public bool? Created { get; set; }
+
+    [SupplyParameterFromQuery(Name = "sample")] public bool? Sample { get; set; }
+
+    private sealed class MovieForm
+    {
+        public string Title { get; set; } = "";
+        public int? ReleaseYear { get; set; }
+        public int? Duration { get; set; }
+        public string? Description { get; set; }
+        public string? PosterUrl { get; set; }
+        public HashSet<int> GenreIds { get; } = new();
+        public HashSet<int> LanguageIds { get; } = new();
+    }
+
+    private MovieForm form = new();
+    private IReadOnlyList<CatalogLookupItem> genres = [];
+    private IReadOnlyList<CatalogLookupItem> languages = [];
+    private IReadOnlyDictionary<string, string> errors = new Dictionary<string, string>();
+    private int? tmdbId;
+    private readonly int maxYear = DateTime.Today.Year + 2;
+
+    private bool loading = true;
+    private bool notFound;
+    private string? loadError;
+    private bool busy;
+    private string? message;
+    private bool messageIsError;
+
+    private bool IsEdit => Id > 0;
+    private bool UsesSampleData => Sample == true;
+    private string BackUrl => UsesSampleData ? "admin/movies?sample=true" : "admin/movies";
+
+    protected override async Task OnParametersSetAsync()
+    {
+        loading = true;
+        notFound = false;
+        loadError = null;
+        errors = new Dictionary<string, string>();
+        message = Created == true ? "Филмът е създаден. Можете да продължите с редакцията." : null;
+        messageIsError = false;
+
+        form = new MovieForm();
+        tmdbId = null;
+
+        try
+        {
+            if (UsesSampleData)
+            {
+                await LoadSampleAsync();
+                return;
+            }
+
+            genres = await CatalogLookups.GetGenresAsync();
+            languages = await CatalogLookups.GetLanguagesAsync();
+            if (!IsEdit)
+            {
+                return;
+            }
+
+            var existing = await MovieEditService.GetMovieForAdminAsync(Id);
+            if (!existing.IsSuccess || existing.Value is null)
+            {
+                notFound = existing.Code == MovieMatch.Application.Common.ResultCode.NotFound;
+                loadError = existing.Message ?? "Филмът не можа да се зареди.";
+                return;
+            }
+
+            PopulateForm(existing.Value);
+        }
+        catch (Exception)
+        {
+            loadError = "Формата за филма не можа да се зареди. Опитайте отново.";
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    private async Task LoadSampleAsync()
+    {
+        genres = (await SampleLookupService.GetGenresAsync())
+            .Select(genre => new CatalogLookupItem(genre.Id, genre.Name)).ToArray();
+        languages = (await SampleLookupService.GetLanguagesAsync())
+            .Select(language => new CatalogLookupItem(language.Id, language.Name)).ToArray();
+        if (!IsEdit)
+        {
+            return;
+        }
+
+        var existing = await SampleMovieService.GetMovieAsync(Id);
+        if (!existing.IsSuccess || existing.Value is null)
+        {
+            notFound = existing.Code == ResultCode.NotFound;
+            loadError = existing.Message ?? "Примерният филм не можа да се зареди.";
+            return;
+        }
+
+        var movie = existing.Value;
+        PopulateForm(new MovieAdminEditViewModel(movie.Id, movie.Title, movie.ReleaseYear, movie.Duration,
+            movie.Description, movie.PosterUrl, movie.TmdbId, movie.GenreIds, movie.LanguageIds));
+    }
+
+    private void PopulateForm(MovieAdminEditViewModel movie)
+    {
+        form.Title = movie.Title;
+        form.ReleaseYear = movie.ReleaseYear;
+        form.Duration = movie.Duration;
+        form.Description = movie.Description;
+        form.PosterUrl = movie.PosterUrl;
+        tmdbId = movie.TmdbId;
+        form.GenreIds.UnionWith(movie.GenreIds);
+        form.LanguageIds.UnionWith(movie.LanguageIds);
+    }
+
+    private void Toggle(HashSet<int> set, int id, ChangeEventArgs e)
+    {
+        if (e.Value is true) set.Add(id);
+        else set.Remove(id);
+    }
+
+    private async Task SaveAsync()
+    {
+        if (busy) return;
+        busy = true;
+        message = null;
+        errors = new Dictionary<string, string>();
+
+        try
+        {
+            // Празните числа пращаме като 0 — услугата ще върне разбираема грешка за полето.
+            int year = form.ReleaseYear ?? 0;
+            int duration = form.Duration ?? 0;
+            var genreIds = form.GenreIds.ToList();
+            var languageIds = form.LanguageIds.ToList();
+
+            if (!UsesSampleData)
+            {
+                var request = new MovieEditRequest(
+                    form.Title, year, duration, form.Description, form.PosterUrl, genreIds, languageIds);
+                if (!IsEdit)
+                {
+                    var created = await MovieEditService.CreateMovieAsync(request);
+                    if (created.IsSuccess)
+                    {
+                        Navigation.NavigateTo($"admin/movies/{created.Value}/edit?created=true", forceLoad: true);
+                    }
+                    else
+                    {
+                        ShowSaveErrors(created.FieldErrors, created.Message);
+                    }
+                    return;
+                }
+
+                var saved = await MovieEditService.UpdateMovieAsync(Id, request);
+                if (saved.IsSuccess)
+                {
+                    message = "Промените са запазени.";
+                    messageIsError = false;
+                }
+                else
+                {
+                    ShowSaveErrors(saved.FieldErrors, saved.Message);
+                }
+                return;
+            }
+
+            var sampleSaved = IsEdit
+                ? await SampleMovieService.UpdateAsync(Id, new UpdateMovieDto(
+                    form.Title, year, duration, form.Description, form.PosterUrl, genreIds, languageIds))
+                : await SampleMovieService.CreateAsync(new CreateMovieDto(
+                    form.Title, year, duration, form.Description, form.PosterUrl, genreIds, languageIds));
+            if (!sampleSaved.IsSuccess || sampleSaved.Value is null)
+            {
+                ShowSaveErrors(sampleSaved.FieldErrors, sampleSaved.Message);
+                return;
+            }
+
+            if (IsEdit)
+            {
+                message = "Промените са запазени в примерните данни.";
+                messageIsError = false;
+            }
+            else
+            {
+                Navigation.NavigateTo($"admin/movies/{sampleSaved.Value.Id}/edit?sample=true&created=true");
+            }
+        }
+        catch (Exception)
+        {
+            message = "Нещо се обърка. Опитайте отново.";
+            messageIsError = true;
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private void ShowSaveErrors(IReadOnlyDictionary<string, string> fieldErrors, string? errorMessage)
+    {
+        errors = fieldErrors;
+        message = fieldErrors.Count > 0
+            ? "Проверете отбелязаните полета."
+            : errorMessage ?? "Филмът не можа да се запази.";
+        messageIsError = true;
+    }
+
+    private string? ErrorFor(string field) => errors.GetValueOrDefault(field);
+
+    private string? Invalid(string field) => errors.ContainsKey(field) ? "true" : null;
+}

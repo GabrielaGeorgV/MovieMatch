@@ -9,6 +9,8 @@ internal sealed class EfDataSession(ApplicationDbContext context) : IDataSession
 {
     public IMovieRepository Movies { get; } = new MovieRepository(context);
 
+    public IGenreRepository Genres { get; } = new GenreRepository(context);
+
     public ICatalogLookupRepository CatalogLookups { get; } = new CatalogLookupRepository(context);
 
     public IRatingRepository Ratings { get; } = new RatingRepository(context);
@@ -18,6 +20,8 @@ internal sealed class EfDataSession(ApplicationDbContext context) : IDataSession
     public IReviewRepository Reviews { get; } = new ReviewRepository(context);
 
     public IPreferenceRepository Preferences { get; } = new PreferenceRepository(context);
+
+    public IImportRepository Imports { get; } = new ImportRepository(context);
 
     public async Task SaveChangesAsync(CancellationToken cancellationToken = default)
     {

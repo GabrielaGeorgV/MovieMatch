@@ -1,7 +1,42 @@
-﻿@page "/"
+@page "/"
 
-<PageTitle>Home</PageTitle>
+<PageTitle>MovieMatch</PageTitle>
 
-<h1>Hello, world!</h1>
+<section class="hero">
+    <span class="eyebrow">Филми по твой вкус</span>
+    <h1>Намери следващия си <span class="gradient-text">любим филм</span></h1>
+    <p class="lead">
+        Търси по жанр, език, година и продължителност, води свои списъци
+        и получавай препоръки с обяснение защо са избрани.
+    </p>
 
-Welcome to your new app.
+    <div class="hero-actions">
+        <a class="btn btn-primary btn-lg" href="movies">Разгледай каталога</a>
+        <AuthorizeView>
+            <Authorized>
+                <a class="btn btn-outline btn-lg" href="recommendations">Моите препоръки</a>
+            </Authorized>
+            <NotAuthorized>
+                <a class="btn btn-outline btn-lg" href="Account/Register">Създай акаунт</a>
+            </NotAuthorized>
+        </AuthorizeView>
+    </div>
+</section>
+
+<section class="features" aria-label="Възможности">
+    <div class="feature card">
+        <span class="icon" aria-hidden="true">🔎</span>
+        <h2>Каталог и филтри</h2>
+        <p class="muted">Търсене по заглавие и филтри по жанр, език, години и продължителност.</p>
+    </div>
+    <div class="feature card">
+        <span class="icon" aria-hidden="true">⭐</span>
+        <h2>Оценки и списъци</h2>
+        <p class="muted">Оценявай от 1 до 5, пиши ревюта и подреждай „Искам да гледам“ и „Гледани“.</p>
+    </div>
+    <div class="feature card">
+        <span class="icon" aria-hidden="true">✨</span>
+        <h2>Препоръки</h2>
+        <p class="muted">Предложения според любимите ти жанрове и оценки, с обяснение за всеки филм.</p>
+    </div>
+</section>
