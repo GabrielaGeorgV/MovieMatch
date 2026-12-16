@@ -2,7 +2,7 @@
 @attribute [Authorize(Roles = "Admin")]
 @using Microsoft.AspNetCore.Authorization
 @using MovieMatch.Web.Components.Shared
-@using MovieMatch.Web.Temporary
+@using MovieMatch.Application.Interfaces
 @inject IAccountService AccountService
 
 <PageTitle>Роли – Администрация – MovieMatch</PageTitle>
@@ -79,7 +79,7 @@ else
 }
 
 @code {
-    private IReadOnlyList<UserViewModel>? users;
+    private IReadOnlyList<AccountUserViewModel>? users;
     private bool busy;
     private string? message;
     private bool messageIsError;
@@ -100,7 +100,7 @@ else
         }
     }
 
-    private async Task ChangeAsync(UserViewModel user, bool grant)
+    private async Task ChangeAsync(AccountUserViewModel user, bool grant)
     {
         if (busy) return;
         busy = true;
