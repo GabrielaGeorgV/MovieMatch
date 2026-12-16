@@ -61,6 +61,7 @@ builder.Services.AddAuthorization();
 // Member 5: authorization and account services.
 builder.Services.AddScoped<IAccessGuard, AccessGuard>();
 builder.Services.AddScoped<IAccountService, AccountService>();
+builder.Services.AddScoped<CurrentUserDisplayNameService>();
 
 // Database.
 var connectionString = builder.Configuration
