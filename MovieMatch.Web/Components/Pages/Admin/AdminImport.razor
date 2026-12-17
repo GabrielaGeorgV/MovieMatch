@@ -66,7 +66,16 @@
                 @foreach (var item in results.Skip((resultPage - 1) * ResultsPerPage).Take(ResultsPerPage))
                 {
                     <li class="result card @(selectedTmdbId == item.TmdbId ? "selected" : "")">
-                        <span class="thumb" aria-hidden="true">@FirstLetter(item.Title)</span>
+                        <span class="thumb" aria-hidden="true">
+                            @if (!string.IsNullOrWhiteSpace(item.PosterUrl))
+                            {
+                                <img src="@item.PosterUrl" alt="" loading="lazy" />
+                            }
+                            else
+                            {
+                                @FirstLetter(item.Title)
+                            }
+                        </span>
                         <div class="result-main">
                             <strong>@item.Title</strong>
                             <span class="muted">
