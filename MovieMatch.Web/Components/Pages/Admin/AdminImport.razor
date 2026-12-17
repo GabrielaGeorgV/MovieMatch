@@ -90,7 +90,7 @@
             </ul>
             @if (ResultPageCount > 1)
             {
-                <div style="display: flex; justify-content: center; align-items: center; gap: 1rem; margin-top: 1rem;">
+                <div class="result-pager">
                     <button type="button" class="btn btn-outline btn-sm"
                             disabled="@(resultPage == 1)" @onclick="PreviousResults">
                         ← Предишни

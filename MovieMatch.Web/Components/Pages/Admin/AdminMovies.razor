@@ -2,11 +2,9 @@
 @attribute [Authorize(Roles = "Admin")]
 @using Microsoft.AspNetCore.Authorization
 @using MovieMatch.Web.Components.Shared
-@using MovieMatch.Web.Temporary
 @using Catalog = MovieMatch.Application.Movies
 @using CatalogCommon = MovieMatch.Application.Common
 @implements IDisposable
-@inject IAdminMovieService SampleMovieService
 @inject Catalog.IMovieService CatalogMovies
 @inject Catalog.IAdminMovieEditService AdminMoviesService
 @inject NavigationManager Navigation
@@ -23,24 +21,10 @@
                @bind="searchText" @bind:event="oninput" />
         <button type="submit" class="btn btn-outline">Търси</button>
     </form>
-    @if (UsesSampleData)
-    {
-        <a class="btn btn-outline" href="admin/movies">Към каталога</a>
-        <a class="btn btn-primary" href="admin/movies/new?sample=true" data-enhance-nav="false">＋ Нов примерен филм</a>
-    }
-    else
-    {
-        <a class="btn btn-primary" href="admin/movies/new" data-enhance-nav="false">＋ Нов филм</a>
-        <a class="btn btn-outline" href="admin/movies?sample=true">Примерни филми</a>
-    }
+    <a class="btn btn-primary" href="admin/movies/new" data-enhance-nav="false">＋ Нов филм</a>
 </div>
 
 <ResultMessage Text="@message" IsError="@messageIsError" />
-
-@if (UsesSampleData)
-{
-    <p class="muted">Примерни филми за демонстрация.</p>
-}
 
 @if (loadError is not null)
 {
@@ -56,7 +40,7 @@ else if (page.Items.Count == 0)
         <p class="muted">@EmptyText</p>
         @if (!string.IsNullOrWhiteSpace(Q))
         {
-            <a href="@(UsesSampleData ? "admin/movies?sample=true" : "admin/movies")">Покажи всички</a>
+            <a href="admin/movies">Покажи всички</a>
         }
     </div>
 }
@@ -83,14 +67,7 @@ else
                 {
                     <tr @key="movie.Id" class="@(confirmDeleteId == movie.Id ? "confirming" : "")">
                         <td data-label="Заглавие">
-                            @if (UsesSampleData)
-                            {
-                                @movie.Title
-                            }
-                            else
-                            {
-                                <a href="@($"movies/{movie.Id}")">@movie.Title</a>
-                            }
+                            <a href="@($"movies/{movie.Id}")">@movie.Title</a>
                         </td>
                         <td data-label="Година">@movie.ReleaseYear</td>
                         <td data-label="Минути">@movie.Duration</td>
@@ -114,14 +91,7 @@ else
                     {
                         <tr class="confirm-row">
                             <td colspan="6">
-                                @if (UsesSampleData)
-                                {
-                                    <span>⚠ „@movie.Title“ ще бъде премахнат от примерните филми.</span>
-                                }
-                                else
-                                {
-                                    <span>⚠ „@movie.Title“ ще бъде изтрит заедно с оценките, ревютата и записите в личните списъци.</span>
-                                }
+                                <span>⚠ „@movie.Title“ ще бъде изтрит заедно с оценките, ревютата и записите в личните списъци.</span>
                             </td>
                         </tr>
                     }
@@ -136,7 +106,6 @@ else
 @code {
     [SupplyParameterFromQuery(Name = "q")] public string? Q { get; set; }
     [SupplyParameterFromQuery(Name = "page")] public int? PageNumber { get; set; }
-    [SupplyParameterFromQuery(Name = "sample")] public bool? Sample { get; set; }
 
     private CatalogCommon.PagedResult<Catalog.MovieCardViewModel>? page;
     private string? loadError;
@@ -146,7 +115,6 @@ else
     private bool busy;
     private string? message;
     private bool messageIsError;
-    private bool UsesSampleData => Sample == true;
 
     protected override async Task OnParametersSetAsync()
     {
@@ -167,24 +135,6 @@ else
 
         try
         {
-            if (UsesSampleData)
-            {
-                var sampleResult = await SampleMovieService.GetMoviesAsync(
-                    new MovieSearchQuery { Title = Q, Page = pageNumber }, token);
-                token.ThrowIfCancellationRequested();
-                if (!sampleResult.IsSuccess || sampleResult.Value is null)
-                {
-                    loadError = sampleResult.Message ?? "Примерните филми не можаха да се заредят.";
-                    return;
-                }
-
-                var samplePage = sampleResult.Value;
-                var items = samplePage.Items.Select(movie => new Catalog.MovieCardViewModel(movie.Id, movie.Title,
-                    movie.ReleaseYear, movie.Duration, movie.Genres, movie.PosterUrl, movie.AverageRating)).ToArray();
-                page = new(items, samplePage.TotalCount, samplePage.Page, samplePage.PageSize);
-                return;
-            }
-
             var result = await CatalogMovies.GetMoviesAsync(
                 new Catalog.MovieSearchQuery { Title = Q, Page = pageNumber }, token);
             token.ThrowIfCancellationRequested();
@@ -213,7 +163,7 @@ else
         }));
     }
 
-    private string EditUrl(int id) => $"admin/movies/{id}/edit" + (UsesSampleData ? "?sample=true" : "");
+    private static string EditUrl(int id) => $"admin/movies/{id}/edit";
 
     private void AskDelete(int movieId)
     {
@@ -227,22 +177,8 @@ else
         busy = true;
         try
         {
-            bool success;
-            string? error;
-            if (UsesSampleData)
-            {
-                var deleted = await SampleMovieService.DeleteAsync(movie.Id);
-                success = deleted.IsSuccess;
-                error = deleted.Message;
-            }
-            else
-            {
-                var deleted = await AdminMoviesService.DeleteMovieAsync(movie.Id);
-                success = deleted.IsSuccess;
-                error = deleted.Message;
-            }
-
-            if (success)
+            var deleted = await AdminMoviesService.DeleteMovieAsync(movie.Id);
+            if (deleted.IsSuccess)
             {
                 message = $"„{movie.Title}“ е изтрит.";
                 messageIsError = false;
@@ -255,7 +191,7 @@ else
             }
             else
             {
-                message = error ?? "Филмът не можа да се изтрие.";
+                message = deleted.Message ?? "Филмът не можа да се изтрие.";
                 messageIsError = true;
             }
         }

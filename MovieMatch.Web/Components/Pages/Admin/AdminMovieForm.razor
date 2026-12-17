@@ -4,10 +4,7 @@
 @using Microsoft.AspNetCore.Authorization
 @using MovieMatch.Application.Movies
 @using MovieMatch.Web.Components.Shared
-@using MovieMatch.Web.Temporary
 @using CatalogLookupItem = MovieMatch.Application.Lookups.LookupItem
-@inject IAdminMovieService SampleMovieService
-@inject IAdminLookupService SampleLookupService
 @inject IAdminMovieEditService MovieEditService
 @inject MovieMatch.Application.Lookups.ILookupService CatalogLookups
 @inject NavigationManager Navigation
@@ -39,8 +36,8 @@ else
 {
     <form class="movie-form card" @onsubmit="SaveAsync" @onsubmit:preventDefault novalidate>
         <div class="form-head">
-            <h2>@(IsEdit ? "Редакция на филм" : "Нов филм")@(UsesSampleData ? " (примерни данни)" : "")</h2>
-            @if (IsEdit && !UsesSampleData)
+            <h2>@(IsEdit ? "Редакция на филм" : "Нов филм")</h2>
+            @if (IsEdit)
             {
                 <a href="@($"movies/{Id}")">Виж страницата на филма ↗</a>
             }
@@ -144,8 +141,6 @@ else
     /// <summary>true, когато идваме тук веднага след създаване на филм.</summary>
     [SupplyParameterFromQuery(Name = "created")] public bool? Created { get; set; }
 
-    [SupplyParameterFromQuery(Name = "sample")] public bool? Sample { get; set; }
-
     private sealed class MovieForm
     {
         public string Title { get; set; } = "";
@@ -172,8 +167,7 @@ else
     private bool messageIsError;
 
     private bool IsEdit => Id > 0;
-    private bool UsesSampleData => Sample == true;
-    private string BackUrl => UsesSampleData ? "admin/movies?sample=true" : "admin/movies";
+    private const string BackUrl = "admin/movies";
 
     protected override async Task OnParametersSetAsync()
     {
@@ -189,12 +183,6 @@ else
 
         try
         {
-            if (UsesSampleData)
-            {
-                await LoadSampleAsync();
-                return;
-            }
-
             genres = await CatalogLookups.GetGenresAsync();
             languages = await CatalogLookups.GetLanguagesAsync();
             if (!IsEdit)
@@ -220,30 +208,6 @@ else
         {
             loading = false;
         }
-    }
-
-    private async Task LoadSampleAsync()
-    {
-        genres = (await SampleLookupService.GetGenresAsync())
-            .Select(genre => new CatalogLookupItem(genre.Id, genre.Name)).ToArray();
-        languages = (await SampleLookupService.GetLanguagesAsync())
-            .Select(language => new CatalogLookupItem(language.Id, language.Name)).ToArray();
-        if (!IsEdit)
-        {
-            return;
-        }
-
-        var existing = await SampleMovieService.GetMovieAsync(Id);
-        if (!existing.IsSuccess || existing.Value is null)
-        {
-            notFound = existing.Code == ResultCode.NotFound;
-            loadError = existing.Message ?? "Примерният филм не можа да се зареди.";
-            return;
-        }
-
-        var movie = existing.Value;
-        PopulateForm(new MovieAdminEditViewModel(movie.Id, movie.Title, movie.ReleaseYear, movie.Duration,
-            movie.Description, movie.PosterUrl, movie.TmdbId, movie.GenreIds, movie.LanguageIds));
     }
 
     private void PopulateForm(MovieAdminEditViewModel movie)
@@ -279,56 +243,31 @@ else
             var genreIds = form.GenreIds.ToList();
             var languageIds = form.LanguageIds.ToList();
 
-            if (!UsesSampleData)
+            var request = new MovieEditRequest(
+                form.Title, year, duration, form.Description, form.PosterUrl, genreIds, languageIds);
+            if (!IsEdit)
             {
-                var request = new MovieEditRequest(
-                    form.Title, year, duration, form.Description, form.PosterUrl, genreIds, languageIds);
-                if (!IsEdit)
+                var created = await MovieEditService.CreateMovieAsync(request);
+                if (created.IsSuccess)
                 {
-                    var created = await MovieEditService.CreateMovieAsync(request);
-                    if (created.IsSuccess)
-                    {
-                        Navigation.NavigateTo($"admin/movies/{created.Value}/edit?created=true", forceLoad: true);
-                    }
-                    else
-                    {
-                        ShowSaveErrors(created.FieldErrors, created.Message);
-                    }
-                    return;
-                }
-
-                var saved = await MovieEditService.UpdateMovieAsync(Id, request);
-                if (saved.IsSuccess)
-                {
-                    message = "Промените са запазени.";
-                    messageIsError = false;
+                    Navigation.NavigateTo($"admin/movies/{created.Value}/edit?created=true", forceLoad: true);
                 }
                 else
                 {
-                    ShowSaveErrors(saved.FieldErrors, saved.Message);
+                    ShowSaveErrors(created.FieldErrors, created.Message);
                 }
                 return;
             }
 
-            var sampleSaved = IsEdit
-                ? await SampleMovieService.UpdateAsync(Id, new UpdateMovieDto(
-                    form.Title, year, duration, form.Description, form.PosterUrl, genreIds, languageIds))
-                : await SampleMovieService.CreateAsync(new CreateMovieDto(
-                    form.Title, year, duration, form.Description, form.PosterUrl, genreIds, languageIds));
-            if (!sampleSaved.IsSuccess || sampleSaved.Value is null)
+            var saved = await MovieEditService.UpdateMovieAsync(Id, request);
+            if (saved.IsSuccess)
             {
-                ShowSaveErrors(sampleSaved.FieldErrors, sampleSaved.Message);
-                return;
-            }
-
-            if (IsEdit)
-            {
-                message = "Промените са запазени в примерните данни.";
+                message = "Промените са запазени.";
                 messageIsError = false;
             }
             else
             {
-                Navigation.NavigateTo($"admin/movies/{sampleSaved.Value.Id}/edit?sample=true&created=true");
+                ShowSaveErrors(saved.FieldErrors, saved.Message);
             }
         }
         catch (Exception)
