@@ -272,3 +272,17 @@ fieldset.field {
     gap: 1rem;
     margin-top: 1rem;
 }
+
+/* Постерът запълва квадратчето. Ако го няма, остават цветният фон и буквите. */
+.thumb {
+    position: relative;
+    overflow: hidden;
+}
+
+.thumb img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
