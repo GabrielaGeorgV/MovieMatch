@@ -74,12 +74,14 @@ test('FR-06.03 — Verify the temporary password cannot be reused', async ({ pag
 test('FR-06.04 — Verify new password requirements during the mandatory change', async ({ page }) => {
   test.setTimeout(90000);
   const current = await signIn(page);
-  const lengthError = 'The new password must be at least 8 characters long.';
+  const minimumError = /(?:at least|minimum(?: length)?(?: of| is)?|between)\s*8\b|\b8\s*(?:[-–]|to)\s*100\b/i;
+  // BUG-03: a minimum-only message does not explain an overlong password.
+  const maximumError = /(?:at most|no more than|maximum(?: length)?(?: of| is)?|cannot exceed|up to|between 8 and|8\s*[-–]|8 to)\s*100\b|\b100\s+characters?\s+(?:or (?:less|fewer)|maximum)/i;
   for (const [label, next, message] of [
-    ['Reject a 7-character password', 'Abc1234', lengthError],
+    ['Reject a 7-character password', 'Abc1234', minimumError],
     ['Reject a password without a letter', '12345678', 'Password must contain at least one letter.'],
     ['Reject a password without a digit', 'Abcdefgh', 'Password must contain at least one digit.'],
-    ['Reject a 101-character password', 'Abc1' + 'a'.repeat(97), lengthError],
+    ['Reject a 101-character password', 'Abc1' + 'a'.repeat(97), maximumError],
     ['Reject an empty new password', '', 'The New password field is required.'],
   ]) {
     await test.step(label, async () => {
