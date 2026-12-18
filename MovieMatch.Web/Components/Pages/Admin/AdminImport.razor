@@ -66,7 +66,16 @@
                 @foreach (var item in results.Skip((resultPage - 1) * ResultsPerPage).Take(ResultsPerPage))
                 {
                     <li class="result card @(selectedTmdbId == item.TmdbId ? "selected" : "")">
-                        <span class="thumb" aria-hidden="true">@FirstLetter(item.Title)</span>
+                        <span class="thumb" aria-hidden="true">
+                            @if (!string.IsNullOrWhiteSpace(item.PosterUrl))
+                            {
+                                <img src="@item.PosterUrl" alt="" loading="lazy" />
+                            }
+                            else
+                            {
+                                @FirstLetter(item.Title)
+                            }
+                        </span>
                         <div class="result-main">
                             <strong>@item.Title</strong>
                             <span class="muted">
@@ -90,7 +99,7 @@
             </ul>
             @if (ResultPageCount > 1)
             {
-                <div style="display: flex; justify-content: center; align-items: center; gap: 1rem; margin-top: 1rem;">
+                <div class="result-pager">
                     <button type="button" class="btn btn-outline btn-sm"
                             disabled="@(resultPage == 1)" @onclick="PreviousResults">
                         ← Предишни
@@ -218,7 +227,7 @@
             <p class="muted">Повторен импорт не създава дубликат.</p>
         }
         <div class="done-actions">
-            <a class="btn btn-outline" href="@($"admin/movies/{importResult.MovieId}/edit?sample=true")">Редактирай примерния филм</a>
+            <a class="btn btn-outline" href="@($"admin/movies/{importResult.MovieId}/edit")">Редактирай филма</a>
             <button type="button" class="btn btn-outline" @onclick="StartOver">Импортирай друг</button>
         </div>
     </section>

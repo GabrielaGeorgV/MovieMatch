@@ -22,10 +22,10 @@
                 <input type="text" value="@username" class="form-control" placeholder="Please choose your username." disabled />
                 <label for="username" class="form-label">Username</label>
             </div>
-            @* Член 2: публичното име се показва до ревютата. Празно = „Потребител“. *@
+            @* Член 2: име (3–30 символа, задължително). Показва се до ревютата. *@
             <div class="form-floating mb-3">
-                <InputText id="display-name" @bind-Value="Input.DisplayName" class="form-control" maxlength="50" autocomplete="nickname" placeholder="Публично име" />
-                <label for="display-name" class="form-label">Публично име (показва се до вашите ревюта)</label>
+                <InputText id="display-name" @bind-Value="Input.DisplayName" class="form-control" maxlength="30" autocomplete="nickname" aria-required="true" placeholder="Име" />
+                <label for="display-name" class="form-label">Име (показва се до вашите ревюта)</label>
                 <ValidationMessage For="() => Input.DisplayName" class="text-danger" />
             </div>
             <div class="form-floating mb-3">
@@ -65,14 +65,14 @@
 
     private async Task OnValidSubmitAsync()
     {
-        string? newDisplayName = string.IsNullOrWhiteSpace(Input.DisplayName) ? null : Input.DisplayName.Trim();
+        string newDisplayName = Input.DisplayName!.Trim();
         if (newDisplayName != user.DisplayName)
         {
             user.DisplayName = newDisplayName;
             var updateResult = await UserManager.UpdateAsync(user);
             if (!updateResult.Succeeded)
             {
-                RedirectManager.RedirectToCurrentPageWithStatus("Error: Публичното име не можа да се запише.", HttpContext);
+                RedirectManager.RedirectToCurrentPageWithStatus("Error: Името не можа да се запише.", HttpContext);
             }
         }
 
@@ -91,8 +91,10 @@
 
     private sealed class InputModel
     {
-        [StringLength(50, ErrorMessage = "Публичното име може да е до 50 символа.")]
-        [Display(Name = "Публично име")]
+        // FR-01 и т. „Данни“: име от 3 до 30 символа, задължително. Показва се до ревютата.
+        [Required(ErrorMessage = "Въведете име.")]
+        [StringLength(30, MinimumLength = 3, ErrorMessage = "Името трябва да е между 3 и 30 символа.")]
+        [Display(Name = "Име")]
         public string? DisplayName { get; set; }
 
         [Phone]

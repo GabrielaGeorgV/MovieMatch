@@ -68,7 +68,14 @@ else
                 var movie = item.Movie;
                 <li @key="movie.Id" class="item card">
                     <a class="thumb" href="@($"movies/{movie.Id}")" style="@PosterBackground(movie.Id)" tabindex="-1" aria-hidden="true">
-                        @Initials(movie.Title)
+                        @if (!string.IsNullOrWhiteSpace(movie.PosterUrl))
+                        {
+                            <img src="@movie.PosterUrl" alt="" loading="lazy" />
+                        }
+                        else
+                        {
+                            @Initials(movie.Title)
+                        }
                     </a>
 
                     <div class="item-main">
