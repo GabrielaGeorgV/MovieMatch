@@ -1,3 +1,4 @@
+const { randomUUID } = require('node:crypto');
 const { test, expect } = require('@playwright/test');
 
 const emailCases = [
@@ -33,14 +34,20 @@ async function submitLogin(page, email, password, { rememberMe } = {}) {
   await form.getByRole('button', { name: /^(log in|sign in|вход|влез)$/i }).click();
 }
 
-async function submitRegistration(page, email, password, { confirmation = password, displayName = null } = {}) {
+function createDisplayName() {
+  return `QA-${randomUUID().slice(0, 18)}`;
+}
+
+function registrationNameField(page) {
+  return page.getByLabel('Име (показва се до вашите ревюта)', { exact: true });
+}
+
+async function submitRegistration(page, email, password, { confirmation = password, displayName = createDisplayName() } = {}) {
   const registerButton = page.getByRole('button', { name: 'Register', exact: true });
   const form = page.locator('form').filter({ has: registerButton });
   await form.locator('input[name="Input.Email"]').fill(email);
   await form.locator('input[name="Input.Password"]').fill(password);
-  if (displayName !== null) {
-    await form.getByLabel('Публично име (по желание)', { exact: true }).fill(displayName);
-  }
+  await registrationNameField(form).fill(displayName);
   await form.locator('input[name="Input.ConfirmPassword"]').fill(confirmation);
   await registerButton.click();
 }
@@ -63,4 +70,4 @@ async function expectLoginPage(page) {
   await expect(page.locator('input[name="Input.Password"]')).toBeVisible();
 }
 
-module.exports = { checkEmailValidation, expectLoginPage, logoutButton, submitLogin, submitRegistration, verifySignedIn };
+module.exports = { createDisplayName, registrationNameField, checkEmailValidation, expectLoginPage, logoutButton, submitLogin, submitRegistration, verifySignedIn };

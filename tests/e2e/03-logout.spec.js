@@ -1,11 +1,11 @@
 const { randomUUID } = require('node:crypto');
 const { test, expect } = require('@playwright/test');
-const { submitRegistration, logoutButton, verifySignedIn } = require('./auth-helpers');
+const { createDisplayName, submitRegistration, logoutButton, verifySignedIn } = require('./auth-helpers');
 
 test.describe('Logout', () => {
   test('AC-01.10 — Verify logout terminates the user session', async ({ page }) => {
     const email = `signout-${randomUUID()}@example.test`;
-    const displayName = `QA-${randomUUID()}`;
+    const displayName = createDisplayName();
     const password = 'MovieMatch123';
 
     await test.step('Create a signed-in session for this test', async () => {

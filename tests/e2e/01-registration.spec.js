@@ -1,6 +1,6 @@
 const { randomUUID } = require('node:crypto');
 const { test, expect } = require('@playwright/test');
-const { checkEmailValidation, submitRegistration, logoutButton, verifySignedIn } = require('./auth-helpers');
+const { checkEmailValidation, createDisplayName, registrationNameField, submitRegistration, logoutButton, verifySignedIn } = require('./auth-helpers');
 
 const passwordCases = [
   {
@@ -43,7 +43,7 @@ const passwordCases = [
 test.describe('Registration', () => {
   test('AC-01.01 — Verify successful registration with valid credentials', async ({ page }) => {
     const email = `registration-${randomUUID()}@example.test`;
-    const displayName = `QA-${randomUUID()}`;
+    const displayName = createDisplayName();
     const password = 'MovieMatch123';
 
     await test.step('Open the registration page', async () => {
@@ -61,7 +61,7 @@ test.describe('Registration', () => {
 
   test('AC-01.02 — Verify registration is rejected for an existing email', async ({ page, browser, baseURL }) => {
     const email = `registration-${randomUUID()}@example.test`;
-    const displayName = `QA-${randomUUID()}`;
+    const displayName = createDisplayName();
     const password = 'MovieMatch123';
 
     await test.step('Create an account with a unique email address', async () => {
@@ -105,7 +105,7 @@ test.describe('Registration', () => {
         await context.clearCookies();
         await page.goto('/Account/Register');
         const email = `password-rules-${randomUUID()}@example.test`;
-        const displayName = accepted ? `QA-${randomUUID()}` : null;
+        const displayName = createDisplayName();
         await submitRegistration(page, email, password, { displayName });
         if (accepted) {
           await verifySignedIn(page, displayName, expect.soft);
@@ -132,5 +132,50 @@ test.describe('Registration', () => {
         'The password and confirmation password do not match.',
       );
     });
+  });
+
+  test('AC-01.18 — Verify registration requires a display name of 3 to 30 characters', async ({ browser, baseURL }) => {
+    test.setTimeout(90000);
+    const maxName = 'QA' + randomUUID().replaceAll('-', '').slice(0, 28);
+    const required = 'Въведете име.';
+    const lengthError = 'Името трябва да е между 3 и 30 символа.';
+    const cases = [
+      ['Reject a missing name', '', required],
+      ['Reject a whitespace-only name', '   ', required],
+      ['Reject a 2-character name', 'Ив', lengthError],
+      ['Accept a 3-character name', 'Ива'],
+      ['Accept a 30-character name', maxName],
+      ['Trim surrounding spaces in a valid name', '  Мария  '],
+      ['Prevent typing a 31st character', maxName + 'X'],
+    ];
+    for (const [label, displayName, error] of cases) {
+      await test.step(label, async () => {
+        const context = await browser.newContext({ baseURL });
+        try {
+          const tab = await context.newPage();
+          await tab.goto('/Account/Register');
+          if (displayName.length > 30) {
+            const field = registrationNameField(tab);
+            await expect(field).toHaveAttribute('maxlength', '30');
+            await field.pressSequentially(displayName);
+            await expect(field).toHaveValue(maxName);
+            return;
+          }
+          await submitRegistration(tab, `name-${randomUUID()}@example.test`, 'MovieMatch123', { displayName });
+          if (error) {
+            await expect.soft(tab.getByRole('alert').filter({ hasText: error }), label).toBeVisible();
+            await expect.soft(logoutButton(tab)).toHaveCount(0);
+          } else {
+            await verifySignedIn(tab, displayName.trim(), expect.soft);
+            if (displayName !== displayName.trim()) {
+              await tab.goto('/Account/Manage');
+              await expect(tab.locator('#display-name')).toHaveValue(displayName.trim());
+            }
+          }
+        } finally {
+          await context.close();
+        }
+      });
+    }
   });
 });

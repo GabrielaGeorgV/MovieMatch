@@ -3,12 +3,12 @@ const { mkdtemp, rm } = require('node:fs/promises');
 const { tmpdir } = require('node:os');
 const { join } = require('node:path');
 const { chromium, test, expect } = require('@playwright/test');
-const { checkEmailValidation, expectLoginPage, logoutButton, submitLogin, submitRegistration, verifySignedIn } = require('./auth-helpers');
+const { checkEmailValidation, expectLoginPage, logoutButton, submitLogin, createDisplayName, submitRegistration, verifySignedIn } = require('./auth-helpers');
 
 test.describe('Login', () => {
   test('AC-01.06 — Verify successful login with valid credentials', async ({ page, browser, baseURL }) => {
     const email = `signin-${randomUUID()}@example.test`;
-    const displayName = `QA-${randomUUID()}`;
+    const displayName = createDisplayName();
     const password = 'MovieMatch123';
 
     await test.step('Create the account for this test', async () => {
@@ -39,7 +39,7 @@ test.describe('Login', () => {
 
   test('AC-01.08 — Verify login is rejected with an incorrect password', async ({ page, browser, baseURL }) => {
     const email = `signin-invalid-${randomUUID()}@example.test`;
-    const displayName = `QA-${randomUUID()}`;
+    const displayName = createDisplayName();
     const password = 'MovieMatch123';
 
     await test.step('Create the account for this test', async () => {
@@ -104,7 +104,7 @@ test.describe('Login', () => {
     test(`${id} — Verify ${outcome} after browser restart with Remember me ${state}`, async ({ page, baseURL }, testInfo) => {
       test.setTimeout(60_000);
       const email = `remember-${randomUUID()}@example.test`;
-      const displayName = `QA-${randomUUID()}`;
+      const displayName = createDisplayName();
       const password = 'MovieMatch123';
 
       await test.step('Register the account in a separate session', async () => {

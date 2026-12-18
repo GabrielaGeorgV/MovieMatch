@@ -1,6 +1,6 @@
 const { randomUUID } = require('node:crypto');
 const { test, expect } = require('@playwright/test');
-const { expectLoginPage, submitRegistration, verifySignedIn } = require('./auth-helpers');
+const { expectLoginPage, createDisplayName, submitRegistration, verifySignedIn } = require('./auth-helpers');
 
 test.describe('Access Control', () => {
   test('AC-01.11 — Verify guests are redirected to login when accessing role management', async ({ page }) => {
@@ -15,7 +15,7 @@ test.describe('Access Control', () => {
 
   test('AC-01.12 — Verify regular users are denied access to role management', async ({ page }) => {
     const email = `regular-${randomUUID()}@example.test`;
-    const displayName = `QA-${randomUUID()}`;
+    const displayName = createDisplayName();
     await test.step('Register and confirm the new account is signed in', async () => {
       await page.goto('/Account/Register');
       await submitRegistration(page, email, 'MovieMatch123', { displayName });
