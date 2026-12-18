@@ -44,5 +44,71 @@ public static class CatalogSeeder
         }
 
         await context.SaveChangesAsync(cancellationToken);
+
+        await SeedMoviesAsync(context, cancellationToken);
+    }
+
+    private static async Task SeedMoviesAsync(
+        ApplicationDbContext context,
+        CancellationToken cancellationToken)
+    {
+        var existingTmdbIds = await context.Movies
+            .Where(movie => movie.TmdbId != null)
+            .Select(movie => movie.TmdbId!.Value)
+            .ToListAsync(cancellationToken);
+
+        var knownTmdbIds = existingTmdbIds.ToHashSet();
+
+        var genres = await context.Genres.ToListAsync(cancellationToken);
+        var languages = await context.Languages.ToListAsync(cancellationToken);
+
+        foreach (var seed in CatalogMovies.All)
+        {
+            if (!knownTmdbIds.Add(seed.TmdbId))
+            {
+                continue;
+            }
+
+            var movie = new Movie
+            {
+                Title = seed.Title,
+                TmdbId = seed.TmdbId,
+                ReleaseYear = seed.ReleaseYear,
+                DurationMinutes = seed.DurationMinutes,
+                Description = seed.Description,
+                PosterUrl = seed.PosterUrl
+            };
+
+            foreach (var name in seed.Genres)
+            {
+                var genre = genres.FirstOrDefault(item =>
+                    string.Equals(item.Name, name, StringComparison.CurrentCultureIgnoreCase));
+
+                if (genre is not null)
+                {
+                    movie.MovieGenres.Add(new MovieGenre { Genre = genre });
+                }
+            }
+
+            foreach (var name in seed.Languages)
+            {
+                var language = languages.FirstOrDefault(item =>
+                    string.Equals(item.Name, name, StringComparison.CurrentCultureIgnoreCase));
+
+                if (language is not null)
+                {
+                    movie.MovieLanguages.Add(new MovieLanguage { Language = language });
+                }
+            }
+
+            if (movie.MovieGenres.Count == 0 || movie.MovieLanguages.Count == 0)
+            {
+                continue;
+            }
+
+            context.Movies.Add(movie);
+        }
+
+        await context.SaveChangesAsync(cancellationToken);
     }
 }
