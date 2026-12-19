@@ -152,11 +152,16 @@ Logger.LogInformation("User created a new account with password and User role.")
 
     private sealed class InputModel
     {
-        // FR-01 и т. „Данни“: име от 3 до 30 символа, задължително. Показва се до ревютата.
+        private string? _displayName;
+
         [Required(ErrorMessage = "Въведете име.")]
         [StringLength(30, MinimumLength = 3, ErrorMessage = "Името трябва да е между 3 и 30 символа.")]
         [Display(Name = "Име")]
-        public string? DisplayName { get; set; }
+        public string? DisplayName
+        {
+            get => _displayName;
+            set => _displayName = value?.Trim();
+        }
 
         [Required]
         [EmailAddress]
