@@ -33,69 +33,103 @@ test.beforeEach(async ({ page, baseURL }) => {
   await page.route('https://image.tmdb.org/**', route => route.abort());
 });
 
-test('AC-04.01 — Find a film by part of its title', async ({ page }) => {
-  await openInteractiveCatalog(page, '/movies');
-  const search = page.getByRole('searchbox');
-  await search.fill('Матриц');
-  await expect(search).toHaveValue('Матриц');
-  await page.getByRole('button', { name: 'Търси', exact: true }).click();
-  await expect(page).toHaveURL(url => url.searchParams.get('q') === 'Матриц');
-  await expect(titles(page)).toHaveText(['Матрицата']);
-});
+test.describe('Movie catalog', () => {
+  test('AC-04.01 — Verify partial title search', async ({ page }) => {
+    await test.step('Search for a fragment of the title', async () => {
+      await openInteractiveCatalog(page, '/movies');
+      const search = page.getByRole('searchbox');
+      await search.fill('Матриц');
+      await expect(search).toHaveValue('Матриц');
+      await page.getByRole('button', { name: 'Търси', exact: true }).click();
+    });
+    await test.step('Check the query and the matching film', async () => {
+      await expect(page).toHaveURL(url => url.searchParams.get('q') === 'Матриц');
+      await expect(titles(page)).toHaveText(['Матрицата']);
+    });
+  });
 
-test('AC-04.02 — Recover from an empty search by clearing filters', async ({ page }) => {
-  await page.goto('/movies?q=NoSuchMovieQa99999');
-  await expect(page.getByRole('heading', { name: 'Няма филми по тези критерии' })).toBeVisible();
-  await expect(titles(page)).toHaveCount(0);
-  await page.getByRole('link', { name: 'Изчисти филтрите' }).click();
-  await expect(page).toHaveURL(/\/movies\/?$/);
-  await expect(page.getByRole('searchbox')).toHaveValue('');
-  await expect(titles(page).first()).toBeVisible();
-});
+  test('AC-04.02 — Verify clearing filters restores the catalog', async ({ page }) => {
+    await test.step('Search for a nonexistent title', async () => {
+      await page.goto('/movies?q=NoSuchMovieQa99999');
+      await expect(page.getByRole('heading', { name: 'Няма филми по тези критерии' })).toBeVisible();
+      await expect(titles(page)).toHaveCount(0);
+    });
+    await test.step('Clear filters and check that films return', async () => {
+      await page.getByRole('link', { name: 'Изчисти филтрите' }).click();
+      await expect(page).toHaveURL(/\/movies\/?$/);
+      await expect(page.getByRole('searchbox')).toHaveValue('');
+      await expect(titles(page).first()).toBeVisible();
+    });
+  });
 
-test('AC-04.03 — Include both boundaries of a single-year filter', async ({ page }) => {
-  await page.goto(year);
-  await expect(titles(page)).toHaveCount(2);
-  expect((await titles(page).allTextContents()).map(s => s.trim()).sort()).toEqual(['Боен клуб', 'Матрицата']);
-  await expect(page.locator('.movie-card .meta')).toHaveText([/1999/, /1999/]);
-});
+  test('AC-04.03 — Verify both films from the selected year appear', async ({ page }) => {
+    await test.step('Limit the release year to 1999', async () => {
+      await page.goto(year);
+      await expect(titles(page)).toHaveCount(2);
+    });
+    await test.step('Check both titles and their release years', async () => {
+      expect((await titles(page).allTextContents()).map(s => s.trim()).sort()).toEqual(['Боен клуб', 'Матрицата']);
+      await expect(page.locator('.movie-card .meta')).toHaveText([/1999/, /1999/]);
+    });
+  });
 
-test('AC-04.04 — Apply an inclusive duration limit within a year', async ({ page }) => {
-  await page.goto(year + '&max=136');
-  await expect(titles(page)).toHaveText(['Матрицата']);
-  await expect(page.locator('.movie-card .meta')).toContainText('136 мин');
-  await page.goto(year + '&max=135');
-  await expect(page.getByRole('heading', { name: 'Няма филми по тези критерии' })).toBeVisible();
-});
+  test('AC-04.04 — Verify the duration limit includes the exact boundary', async ({ page }) => {
+    await test.step('Include the film at 136 minutes', async () => {
+      await page.goto(year + '&max=136');
+      await expect(titles(page)).toHaveText(['Матрицата']);
+      await expect(page.locator('.movie-card .meta')).toContainText('136 мин');
+    });
+    await test.step('Exclude it at 135 minutes', async () => {
+      await page.goto(year + '&max=135');
+      await expect(page.getByRole('heading', { name: 'Няма филми по тези критерии' })).toBeVisible();
+    });
+  });
 
-test('AC-04.05 — Reverse duration sorting without losing year filters', async ({ page }) => {
-  await openInteractiveCatalog(page, year + '&sort=duration');
-  await expect(titles(page)).toHaveText(['Матрицата', 'Боен клуб']);
-  await page.getByRole('button', { name: /Смени на низходящ/ }).click();
-  await expect(titles(page)).toHaveText(['Боен клуб', 'Матрицата']);
-  for (const key of ['from', 'to']) expect(new URL(page.url()).searchParams.get(key)).toBe('1999');
-});
+  test('AC-04.05 — Verify reversing duration order preserves the year range', async ({ page }) => {
+    await test.step('Check ascending duration', async () => {
+      await openInteractiveCatalog(page, year + '&sort=duration');
+      await expect(titles(page)).toHaveText(['Матрицата', 'Боен клуб']);
+    });
+    await test.step('Reverse the sort and check both year limits', async () => {
+      await page.getByRole('button', { name: /Смени на низходящ/ }).click();
+      await expect(titles(page)).toHaveText(['Боен клуб', 'Матрицата']);
+      for (const key of ['from', 'to']) expect(new URL(page.url()).searchParams.get(key)).toBe('1999');
+    });
+  });
 
-test('AC-04.06 — Reject an inverted year range', async ({ page }) => {
-  await page.goto('/movies?from=2001&to=1999');
-  await expect(page.getByRole('alert')).toContainText('Избери валиден период');
-  await expect(titles(page)).toHaveCount(0);
-});
+  test('AC-04.06 — Verify an inverted year range is rejected', async ({ page }) => {
+    await test.step('Request a start year later than the end year', async () => {
+      await page.goto('/movies?from=2001&to=1999');
+    });
+    await test.step('Check the warning and empty results', async () => {
+      await expect(page.getByRole('alert')).toContainText('Избери валиден период');
+      await expect(titles(page)).toHaveCount(0);
+    });
+  });
 
-test('AC-04.07 — Verify film metadata after opening a catalog card', async ({ page }) => {
-  await page.goto(year);
-  await page.locator('.movie-card').filter({ hasText: 'Матрицата' }).click();
-  await expect(page).toHaveURL(/\/movies\/\d+$/);
-  const film = page.locator('article.details');
-  await expect(film.locator('h1')).toHaveText('Матрицата');
-  await expect(film.locator('.facts span')).toHaveText(['1999', '2 ч 16 мин']);
-  await expect(film.locator('.genres')).toContainText('Екшън');
-});
+  test('AC-04.07 — Verify movie details match the selected film', async ({ page }) => {
+    await test.step('Open The Matrix from the 1999 catalog', async () => {
+      await page.goto(year);
+      await page.locator('.movie-card').filter({ hasText: 'Матрицата' }).click();
+      await expect(page).toHaveURL(/\/movies\/\d+$/);
+    });
+    await test.step('Check the title, year, duration and genre', async () => {
+      const film = page.locator('article.details');
+      await expect(film.locator('h1')).toHaveText('Матрицата');
+      await expect(film.locator('.facts span')).toHaveText(['1999', '2 ч 16 мин']);
+      await expect(film.locator('.genres')).toContainText('Екшън');
+    });
+  });
 
-test('AC-04.08 — Navigate back from a missing film', async ({ page }) => {
-  await page.goto('/movies/999999');
-  await expect(page.getByRole('heading', { name: 'Филмът не е намерен' })).toBeVisible();
-  await page.getByRole('link', { name: 'Към каталога' }).click();
-  await expect(page).toHaveURL(/\/movies\/?$/);
-  await expect(titles(page).first()).toBeVisible();
+  test('AC-04.08 — Verify a missing film offers a way back to the catalog', async ({ page }) => {
+    await test.step('Open an unknown movie ID', async () => {
+      await page.goto('/movies/999999');
+      await expect(page.getByRole('heading', { name: 'Филмът не е намерен' })).toBeVisible();
+    });
+    await test.step('Return to a populated catalog', async () => {
+      await page.getByRole('link', { name: 'Към каталога' }).click();
+      await expect(page).toHaveURL(/\/movies\/?$/);
+      await expect(titles(page).first()).toBeVisible();
+    });
+  });
 });

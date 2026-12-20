@@ -51,17 +51,25 @@ test.describe('Initial administrator password change', () => {
   });
 
   test('FR-06.07 — Verify the former temporary password is rejected', async ({ page }) => {
-    await login(page, temporary);
-    await expect(page.getByRole('alert').filter({ hasText: 'Invalid login attempt.' })).toBeVisible();
-    await expect(logoutButton(page)).toHaveCount(0);
-    await page.goto(origin + '/admin/roles');
-    await expectLoginPage(page);
+    await test.step('Attempt login with the old password', async () => {
+      await login(page, temporary);
+      await expect(page.getByRole('alert').filter({ hasText: 'Invalid login attempt.' })).toBeVisible();
+      await expect(logoutButton(page)).toHaveCount(0);
+    });
+    await test.step('Confirm role management remains protected', async () => {
+      await page.goto(origin + '/admin/roles');
+      await expectLoginPage(page);
+    });
   });
 
   test('FR-06.08 — Verify the new password allows login without another mandatory change', async ({ page }) => {
-    await login(page, replacement);
-    await expect(page).toHaveURL(origin + '/');
-    await expect(logoutButton(page)).toBeVisible();
-    await verifyRoles(page);
+    await test.step('Sign in with the replacement password', async () => {
+      await login(page, replacement);
+      await expect(page).toHaveURL(origin + '/');
+      await expect(logoutButton(page)).toBeVisible();
+    });
+    await test.step('Open role management without a password prompt', async () => {
+      await verifyRoles(page);
+    });
   });
 });

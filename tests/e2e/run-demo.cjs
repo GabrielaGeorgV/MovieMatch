@@ -8,7 +8,7 @@ const args = process.argv.slice(2);
 if (args.some(a => !['--list','--headed','--recommendations'].includes(a))) throw Error('Use --list or --headed or no arguments');
 const list = args.includes('--list');
 const onlyRecs = args.includes('--recommendations');
-const groups = onlyRecs ? {Recommendations:5} : {Accounts:19, Recommendations:5, Catalog:8, Feedback:10, Roles:4, FirstLogin:5, PasswordChange:3, BUG03:1, BUG04:1};
+const groups = onlyRecs ? {Recommendations:5} : {Accounts:19, Roles:4, BUG04:1, Feedback:10, Catalog:8, Recommendations:5, FirstLogin:5, PasswordChange:3, BUG03:1};
 const dir = path.join(__dirname,'test-results','demo-' + randomUUID());
 const blobs = path.join(dir,'reports');
 function run(cmd, params, cwd, env) {
@@ -56,9 +56,18 @@ for (const [group, count] of Object.entries(groups)) {
 if(!list) {
   console.log('Reports collected:', reports, '/', Object.keys(groups).length, 'Expected tests:', Object.values(groups).reduce((a,b)=>a+b,0));
   const report = path.join(__dirname,'playwright-report',onlyRecs ? 'recommendations' : 'demo');
-  if(!reports || pw(['merge-reports','--reporter=html',blobs],{...process.env,PLAYWRIGHT_HTML_OPEN:'never',PLAYWRIGHT_HTML_OUTPUT_DIR:report})) {
-    throw Error('No new combined report. Do not use an older report.');
-  }
-  console.log('Open the report: npx.cmd playwright show-report playwright-report/' + path.basename(report));
+  if (!reports) throw Error('No reports collected.');
+  const summary = report + '-summary.html';
+  const latest = path.join(dir,'summary.html');
+  const env = {...process.env, PLAYWRIGHT_HTML_OPEN:'never', PLAYWRIGHT_HTML_OUTPUT_DIR:report,
+    PLAYWRIGHT_HTML_TITLE:'MovieMatch · Functional tests', MM_SUMMARY_PATH:latest,
+    MM_EXPECTED_TESTS:String(Object.values(groups).reduce((a,b)=>a+b,0))};
+  const merged = pw(['merge-reports','--reporter=html,./summary-reporter.cjs',blobs],env);
+  if (!fs.existsSync(latest)) throw Error('Summary not generated. Do not use a previous report.');
+  fs.copyFileSync(latest, summary);
+  if (merged || reports !== Object.keys(groups).length) failed = true;
+  if (failed) console.error('Check failed or missing groups before sharing the report.');
+  console.log('Summary:', summary);
+  console.log('Technical report (private): npx.cmd playwright show-report playwright-report/' + path.basename(report));
 }
 process.exitCode = failed ? 1 : 0;

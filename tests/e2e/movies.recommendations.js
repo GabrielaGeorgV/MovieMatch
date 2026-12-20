@@ -48,49 +48,73 @@ async function rateMatrix(page, value) {
   await expect(star(page, value)).toHaveAttribute('aria-pressed', 'true');
 }
 
-test('AC-05.01 — Guide a new member without preferences to the profile and catalog', async ({ page }) => {
-  await page.goto('/recommendations');
-  await expect(page.locator('.state h2')).toHaveText(noPreferences);
-  await expect(page.locator('.state a')).toHaveText(['Избери любими жанрове', 'Оцени филми от каталога']);
-  await expect(page.locator('.rec-title')).toHaveCount(0);
-});
+test.describe('Recommendations', () => {
+  test('AC-05.01 — Verify new members see guidance before receiving recommendations', async ({ page }) => {
+    await test.step('Open recommendations as a new member', async () => {
+      await page.goto('/recommendations');
+    });
+    await test.step('Check guidance and empty results', async () => {
+      await expect(page.locator('.state h2')).toHaveText(noPreferences);
+      await expect(page.locator('.state a')).toHaveText(['Избери любими жанрове', 'Оцени филми от каталога']);
+      await expect(page.locator('.rec-title')).toHaveCount(0);
+    });
+  });
 
-test('AC-05.02 — Three stars alone do not establish a genre preference', async ({ page }) => {
-  await rateMatrix(page, 3);
-  await page.goto('/recommendations');
-  await expect(page.locator('.state h2')).toHaveText(noPreferences);
-  await expect(page.locator('.rec-title')).toHaveCount(0);
-});
+  test('AC-05.02 — Verify three stars alone do not establish a preference', async ({ page }) => {
+    await test.step('Give The Matrix three stars', async () => {
+      await rateMatrix(page, 3);
+    });
+    await test.step('Check that no genre preference was inferred', async () => {
+      await page.goto('/recommendations');
+      await expect(page.locator('.state h2')).toHaveText(noPreferences);
+      await expect(page.locator('.rec-title')).toHaveCount(0);
+    });
+  });
 
-test('AC-05.03 — Four stars produce an explained two-of-three genre match', async ({ page }) => {
-  await rateMatrix(page, 4);
-  await page.goto(page2010);
-  await expect(page.locator('.rec-title')).toHaveText(['Генезис']);
-  for (const genre of ['Екшън', 'Научна-фантастика'])
-    await expect(page.locator('.rec .why')).toContainText('Харесали сте филми от жанра ' + genre);
-  await expect(page.locator('.rec .match-text')).toContainText('67%');
-});
+  test('AC-05.03 — Verify four stars yield an explained 67% genre match', async ({ page }) => {
+    await test.step('Give four stars and limit results to 2010', async () => {
+      await rateMatrix(page, 4);
+      await page.goto(page2010);
+    });
+    await test.step('Check the title, matching genres and percentage', async () => {
+      await expect(page.locator('.rec-title')).toHaveText(['Генезис']);
+      for (const genre of ['Екшън', 'Научна-фантастика'])
+        await expect(page.locator('.rec .why')).toContainText('Харесали сте филми от жанра ' + genre);
+      await expect(page.locator('.rec .match-text')).toContainText('67%');
+    });
+  });
 
-test('AC-05.04 — Apply the inclusive 148-minute limit to the 2010 recommendations', async ({ page }) => {
-  await rateMatrix(page, 5);
-  await page.goto(page2010 + '&max=147');
-  await expect(page.locator('.state h2')).toHaveText(noMatches);
-  await expect(page.locator('.rec-title')).toHaveCount(0);
-  await page.goto(page2010 + '&max=148');
-  await expect(page.locator('.rec-title')).toHaveText(['Генезис']);
-});
+  test('AC-05.04 — Verify the duration limit includes a 148-minute film', async ({ page }) => {
+    await test.step('Exclude the 148-minute film at 147 minutes', async () => {
+      await rateMatrix(page, 5);
+      await page.goto(page2010 + '&max=147');
+      await expect(page.locator('.state h2')).toHaveText(noMatches);
+      await expect(page.locator('.rec-title')).toHaveCount(0);
+    });
+    await test.step('Include the film at the exact limit', async () => {
+      await page.goto(page2010 + '&max=148');
+      await expect(page.locator('.rec-title')).toHaveText(['Генезис']);
+    });
+  });
 
-test('AC-05.05 — Keep a watchlisted recommendation and exclude it after watching', async ({ page }) => {
-  await rateMatrix(page, 5);
-  await openInteractive(page, page2010);
-  await expect(page.locator('.rec-title')).toHaveText(['Генезис']);
-  await page.locator('.rec').getByRole('button', { name: /Искам да гледам/ }).click();
-  await expect(page.locator('.rec .in-list')).toContainText('Искам да гледам');
-  await button(page, 'Вече съм го гледал').click();
-  await expect(page.locator('.state h2')).toHaveText(noMatches);
-  await page.reload();
-  await expect(page.locator('.state h2')).toHaveText(noMatches);
-  await expect(page.locator('.rec-title')).toHaveCount(0);
-  await page.goto('/my-lists?tab=watched');
-  await expect(page.locator('.item-title').filter({ hasText: 'Генезис' })).toHaveCount(1);
+  test('AC-05.05 — Verify watched films disappear from recommendations', async ({ page }) => {
+    await test.step('Save a recommendation without dismissing it', async () => {
+      await rateMatrix(page, 5);
+      await openInteractive(page, page2010);
+      await expect(page.locator('.rec-title')).toHaveText(['Генезис']);
+      await page.locator('.rec').getByRole('button', { name: /Искам да гледам/ }).click();
+      await expect(page.locator('.rec .in-list')).toContainText('Искам да гледам');
+    });
+    await test.step('Mark it watched and check exclusion after reload', async () => {
+      await button(page, 'Вече съм го гледал').click();
+      await expect(page.locator('.state h2')).toHaveText(noMatches);
+      await page.reload();
+      await expect(page.locator('.state h2')).toHaveText(noMatches);
+      await expect(page.locator('.rec-title')).toHaveCount(0);
+    });
+    await test.step('Confirm the film appears once in watched', async () => {
+      await page.goto('/my-lists?tab=watched');
+      await expect(page.locator('.item-title').filter({ hasText: 'Генезис' })).toHaveCount(1);
+    });
+  });
 });
